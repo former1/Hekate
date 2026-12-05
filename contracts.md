@@ -15,6 +15,8 @@ Change it only together.
 
 ## Tables (SQLite)
 
+The exact SQL is in `tasks/00_shared.md` (source of truth). Per-person specs: `tasks/omer.md`, `tasks/emre.md`.
+
 ### Shared
 - groups(id, name, type: table|home|subscription, created_at)
 - members(id, group_id, name, email, role: owner|member, connect_account_id, customer_id, status)
