@@ -1,12 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{% block theme %}dark{% endblock %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Shared Costs{% endblock %}</title>
   <meta name="description" content="Split the restaurant bill, the flat's shopping and the family plan. Everyone pays exactly their share.">
-  <meta name="theme-color" content="#F5F0E6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#14120E" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#14120E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..700,50&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
@@ -24,8 +23,8 @@
       --e2: 0 14px 36px rgba(30, 27, 22, .14);
       --av0: #2F6F4E; --av1: #C2410C; --av2: #1F4E79; --av3: #8A5A12; --av4: #5E4B6E;
     }
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme]) {
+    /* Dark is the default (data-theme="dark" on <html>); a page can override the "theme" block with "light" */
+    [data-theme=dark] {
         --paper: #14120E; --surface: #1D1A15; --surface-2: #262219; --ink: #F1EBDD; --ink-2: #B8AF9F; --line: #332E25;
         --accent: #FB8A5B; --accent-hover: #FDA57F; --accent-ink: #1E1B16; --accent-tint: rgba(251, 138, 91, .14);
         --ok: #6BC795; --ok-tint: rgba(107, 199, 149, .14); --warn: #E5B567; --warn-tint: rgba(229, 181, 103, .14);
@@ -34,7 +33,6 @@
         --e2: 0 14px 36px rgba(0, 0, 0, .45);
         --av0: #3E8A62; --av1: #D9622D; --av2: #3A6EA5; --av3: #A8762A; --av4: #7B6690;
       }
-    }
     /* html:root:not(.x) outranks Pico's own :root:not([data-theme]) theme blocks, so our mapping wins in light and dark */
     html:root:not(.x) {
       --serif: "Fraunces", Georgia, "Times New Roman", serif;

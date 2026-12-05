@@ -50,6 +50,9 @@ Scale ratio is roughly 1.25 (major third) from 16px.
 | `--warn` / `--warn-tint` | `#8A5A12` / `#F6EBD3` | `#E5B567` / `rgba(229,181,103,.14)` | pending, waiting |
 | `--bad` / `--bad-tint` | `#9F1239` / `#F8E1E7` | `#F4859F` / `rgba(244,133,159,.14)` | failed, disputed, tampered |
 
+**Dark is the default theme** (`data-theme="dark"` on `<html>` in `base.html`). A page can switch to light by
+overriding the `theme` block with `light`.
+
 Contrast: ink on paper ≈ 15:1; ink-2 on paper ≈ 6.6:1; white on accent ≈ 5.2:1 (AA for body text).
 Semantic states always pair colour with a word or symbol (✓, ✗, "pending").
 

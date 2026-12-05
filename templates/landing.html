@@ -82,8 +82,7 @@
   .ledger-excerpt .t { color: var(--band-fg); }
   .ledger-excerpt .h { color: color-mix(in srgb, var(--band-fg) 55%, transparent); word-break: break-all; }
   .ledger-excerpt .ok { color: #6BC795; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme]) .ink-band { background: #0B0A08; border-block: 1px solid var(--line); }
-    :root:not([data-theme]) .ink-band strong { color: var(--band-fg); } }
+  [data-theme=dark] .ink-band { background: #0B0A08; border-block: 1px solid var(--line); }
 
   /* 5. Questions + start */
   .qa { display: grid; gap: 3rem; }
