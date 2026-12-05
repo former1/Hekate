@@ -1,13 +1,13 @@
 {% if settlement %}
 <div class="card">
   <div class="card-title"><h3>Settlement #{{ settlement.id }}</h3>
-    <span class="tag {{ 'ok' if settlement.status == 'done' else 'warn' }}">{{ 'done' if settlement.status == 'done' else 'collecting' }}</span></div>
+    <span class="tag {{ 'ok' if settlement.status == 'done' else 'warn' }}">{{ 'Done' if settlement.status == 'done' else 'Collecting' }}</span></div>
   <ul class="list">
   {% for l in lines %}
     <li style="align-items:center">
       <span class="avatar sm {{ l.from_name|av }}">{{ l.from_name[:1] }}</span>
       <span class="grow">{{ l.from_name }} <span class="muted">→</span> {{ l.to_name }}<br>
-        <span class="tag {{ 'ok' if l.status in ('paid', 'transferred') else 'bad' if l.status == 'failed' else 'warn' if l.status == 'pending' else '' }}">{{ 'IOU (no payout account)' if l.status == 'iou' else l.status }}</span></span>
+        <span class="tag {{ 'ok' if l.status in ('paid', 'transferred') else 'bad' if l.status == 'failed' else 'warn' if l.status == 'pending' else '' }}">{{ 'IOU · no payout account' if l.status == 'iou' else l.status|label }}</span></span>
       {% if l.status == 'pending' and l.checkout_url %}
         <a role="button" class="sm" href="{{ l.checkout_url }}">Pay {{ l.amount_cents|eur }}</a>
       {% else %}

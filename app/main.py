@@ -9,7 +9,8 @@ from urllib.parse import urlencode
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from markupsafe import Markup
 from fastapi.templating import Jinja2Templates
 
 from app import db, expenses, qr, receipts, splits
@@ -36,7 +37,52 @@ except ImportError:
     pass
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
-templates.env.filters["eur"] = lambda cents: f"EUR {(cents or 0) / 100:.2f}"
+templates.env.filters["eur"] = lambda cents: f"€{(cents or 0) / 100:,.2f}"
+# Status pill text: raw db statuses -> words people read ("past_due" -> "Payment failed")
+STATUS_LABELS = {"past_due": "Payment failed", "iou": "IOU", "picked_up": "Picked up", "held": "Card held"}
+templates.env.filters["label"] = lambda s: STATUS_LABELS.get(s or "", (s or "").replace("_", " ").capitalize())
+# ---------------------------------------------------------------- brand + icons
+# The Hekate logo (two flowing bands) and the line icons used instead of emoji, as inline SVG.
+LOGO_BAND = ("M76 208H124C220 208 256 64 352 64H404Q416 64 416 76V132Q416 144 404 144H352"
+             "C256 144 220 288 124 288H76Q64 288 64 276V220Q64 208 76 208Z")
+LOGO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 40 400 400" fill="{fill}" aria-hidden="true">'
+            f'<path d="{LOGO_BAND}"/><path transform="translate(0 128)" d="{LOGO_BAND}"/></svg>')
+ICONS = {
+    "receipt": '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    "bag": '<path d="M4 9h16l-1.5 11h-13z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/>',
+    "home": '<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
+    "repeat": '<path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>',
+    "ledger": '<path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/>',
+    "link": '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    "pin": '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    "forward": '<path d="M4 6l7 6-7 6z"/><path d="M13 6l7 6-7 6z"/>',
+    "play": '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
+    "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    "users": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+}
+
+
+def _icon(name: str, cls: str = "") -> Markup:
+    return Markup(f'<svg class="ic {cls}" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>')
+
+
+templates.env.globals["icon"] = _icon
+templates.env.globals["logo"] = Markup(LOGO_SVG.format(fill="currentColor"))
+ASSETS = Path(__file__).resolve().parent / "assets"
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(LOGO_SVG.format(fill="#5B4CF0"), media_type="image/svg+xml",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+def apple_touch_icon():
+    return FileResponse(ASSETS / "apple-touch-icon.png", media_type="image/png")
+
+
 # Avatar colour class: stable per name, one of .avatar.c0 … .c4 in base.html
 templates.env.filters["av"] = lambda name: f"c{sum(map(ord, name or '?')) % 5}"
 

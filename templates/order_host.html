@@ -8,14 +8,14 @@
 
 {% if order.status == 'open' %}
 <section class="card">
-  <div class="card-title"><h3>Share it in the group chat</h3></div>
+  <div class="card-title"><h3>Share the poll</h3></div>
   <div class="invite">
     <img src="{{ qr }}" alt="QR code for the order link">
     <div>
-      <p style="margin:0 0 .5rem">Everyone opens the link, picks their food and pays. Their money goes straight to the restaurant.</p>
+      <p style="margin:0 0 .5rem">Everyone opens the link, types their name, picks from the poll and pays. Their money goes straight to the restaurant.</p>
       <div class="link">{{ link }}</div>
       <div class="actions">
-        <button type="button" class="sm" data-copy="{{ order.title }}: pick your lunch and pay here, no queue at the cashier 👉 {{ link }}">Copy message</button>
+        <button type="button" class="sm" data-copy="{{ order.title }}: vote in the lunch poll and pay for your food in the app, no queue at the cashier: {{ link }}">Copy message</button>
         <a role="button" class="sm outline" href="/o/{{ order.id }}">Order my own</a>
       </div>
     </div>

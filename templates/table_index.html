@@ -13,7 +13,7 @@
 <div class="rowlist">
   {% for b in bills %}
   <a class="rowlink card" href="/t/{{ b.id }}/host">
-    <span class="mode-icon" aria-hidden="true">🧾</span>
+    <span class="mode-icon" aria-hidden="true">{{ icon('receipt') }}</span>
     <span class="grow">
       <strong>{{ b.name }}</strong>
       <small>{% if b.host %}{{ b.host }} hosted · {% endif %}{{ b.item_count }} item{{ '' if b.item_count == 1 else 's' }}{% if b.day %} · {{ b.day }}{% endif %}</small>

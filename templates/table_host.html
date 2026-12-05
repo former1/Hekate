@@ -4,8 +4,8 @@
 {% block content %}
 <div class="eyebrow">Host view</div>
 <h1>{{ bill.name }}</h1>
-<p class="sub">You're the host · subtotal <span class="money">{{ subtotal|eur }}</span> · tip {{ bill.tip_pct }} % ·
-  <span class="tag {{ 'ok' if bill.status == 'closed' else '' }}">{{ bill.status }}</span></p>
+<p class="sub">You're the host · subtotal <span class="money">{{ subtotal|eur }}</span> · tip {{ bill.tip_pct }}%</p>
+<p style="margin:-.4rem 0 1rem"><span class="tag {{ 'ok' if bill.status == 'closed' else 'info' if bill.status == 'held' else 'warn' }}">{{ bill.status|label }}</span></p>
 
 <div class="card" hx-get="/t/{{ bill.id }}/progress" hx-trigger="every 2s" hx-swap="innerHTML">
   {% include "partials/progress.html" %}

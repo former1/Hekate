@@ -2,7 +2,7 @@
 {% set active = svc.rows|selectattr('sub')|selectattr('sub.status', 'equalto', 'active')|list|length %}
 <div class="card svc">
   <div class="svc-head">
-    <div class="mode-icon" aria-hidden="true">📺</div>
+    <div class="mode-icon" aria-hidden="true">{{ icon('play') }}</div>
     <div class="grow">
       <h3 style="margin:0">{{ svc.name }}</h3>
       <div class="muted"><small>Paid by {{ svc.owner }} · renews on day {{ svc.renews_day }}</small></div>
@@ -23,7 +23,7 @@
       <span class="avatar sm {{ row.member.name|av }}">{{ row.member.name[:1] }}</span>
       <span class="grow">
         <span class="title">{{ row.member.name }}</span>
-        <span class="tag {{ 'ok' if st == 'active' else 'bad' if st == 'past_due' else 'warn' if st == 'pending' else '' }}">{{ 'payment failed' if st == 'past_due' else st }}</span>
+        <span class="tag {{ 'ok' if st == 'active' else 'bad' if st == 'past_due' else 'warn' if st == 'pending' else '' }}">{{ st|label }}</span>
         {% if row.sub and row.sub.last_paid_at %}<div class="meta">Last paid {{ row.sub.last_paid_at[:10] }}</div>{% endif %}
       </span>
       {% if not row.sub or st == 'canceled' %}

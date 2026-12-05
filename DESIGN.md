@@ -1,97 +1,83 @@
-# Shared Costs: design system
+# Hekate design system
+
+All of it lives in one stylesheet in [`templates/base.html`](templates/base.html), layered on Pico.css. No build step.
 
 ## Thesis
 
-**"The receipt, made fair."** Splitting costs starts with a piece of paper on a restaurant table, a supermarket slip on the
-kitchen counter, a renewal email. We design from that object: warm paper, dark ink, a monospaced total, and one
-warm accent the colour of a pen mark on a bill. It should feel like a well-kept notebook between friends, not a bank
-dashboard and not a crypto app.
+Calm, quiet and trustworthy: a money app should feel like a good bank, not a game. Neutral surfaces, one violet
+accent, clear words instead of symbols. The only playful touch is the **paper receipt**, kept for the things that
+really are receipts (a bill's items, a pickup ticket).
 
-Why it fits everyday users (friends at dinner, flatmates, families on one plan):
+## Logo
 
-- **Familiar, not financial.** Paper and ink read as "our shared tab", which lowers the tension of talking about money.
-- **Amounts are the hero.** Every screen leads with one number in a large serif, with labels in small mono caps, so
-  "what do I owe" is answered at a glance on a phone.
-- **Trust through plainness.** No glow, no gradients. Status is shown in words plus colour (never colour alone),
-  and the ledger looks like what it is: a written record.
-- **One signature motif:** the torn receipt edge (zig-zag) on the few surfaces that represent a bill or a balance.
-  It is used sparingly so it stays meaningful.
+Two stacked violet waves (`LOGO_SVG` in `app/main.py`, also [`docs/logo.svg`](docs/logo.svg)). It is the brand mark
+in the top bar, the favicon (`/favicon.svg`) and the home-screen icon (`/apple-touch-icon.png`, 180×180).
 
 ## Typography
 
-| Role | Family | Weight | Size (fluid) | Line height | Notes |
-|---|---|---|---|---|---|
-| Display | Fraunces | 600, soft | `clamp(2.6rem, 7vw, 4.6rem)` | 1.02 | landing headline only, tracking -0.02em |
-| H1 | Fraunces | 600 | `clamp(1.9rem, 5vw, 2.5rem)` | 1.1 | page titles |
-| H2 | Fraunces | 600 | `1.5rem` | 1.2 | section titles |
-| H3 | Schibsted Grotesk | 650 | `1.125rem` | 1.3 | card titles |
-| Body | Schibsted Grotesk | 400 / 500 | `1rem` (16px) | 1.6 | all running text |
-| Small | Schibsted Grotesk | 400 | `.875rem` | 1.5 | meta, help text |
-| Label | IBM Plex Mono | 500 | `.72rem`, uppercase, +0.08em | 1.4 | stat labels, eyebrows |
-| Figure | Fraunces | 600, tabular | `clamp(1.4rem, 6vw, 2.1rem)` | 1.1 | money amounts in stats |
-| Ledger | IBM Plex Mono | 400 | `.82rem` | 1.5 | hashes, entry types, IDs |
+| Use | Font |
+|---|---|
+| Everything | **Geist** (400–700), falling back to the system UI font |
+| Amounts, codes, ledger hashes, pickup numbers | **Geist Mono**, with tabular numbers |
 
-Scale ratio is roughly 1.25 (major third) from 16px.
+One `h1` per page, tight letter-spacing on headings, `.eyebrow` for the small label above a title and `.sub` for the
+line under it. Form fields are 16px so iPhone Safari never zooms in.
 
 ## Colour tokens
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--paper` | `#F5F0E6` | `#25272C` | page canvas |
-| `--surface` | `#FFFCF6` | `#2E3036` | cards, rows, inputs |
-| `--surface-2` | `#EDE6D8` | `#383B42` | wells, segmented control, quiet fills |
-| `--ink` | `#1E1B16` | `#F2EFE8` | primary text, inverse bands |
-| `--ink-2` | `#5C554A` | `#BAB7B0` | secondary text |
-| `--line` | `#E1D8C8` | `#464950` | borders, dividers |
-| `--accent` | `#C2410C` | `#FB8A5B` | primary action, selection, progress (persimmon) |
-| `--accent-ink` | `#FFFFFF` | `#1E1B16` | text on accent |
-| `--accent-tint` | `#FBE9DF` | `rgba(251,138,91,.14)` | selected rows, info pills |
-| `--ok` / `--ok-tint` | `#2F6F4E` / `#E3F0E8` | `#6BC795` / `rgba(107,199,149,.14)` | paid, agreed, intact |
-| `--warn` / `--warn-tint` | `#8A5A12` / `#F6EBD3` | `#E5B567` / `rgba(229,181,103,.14)` | pending, waiting |
-| `--bad` / `--bad-tint` | `#9F1239` / `#F8E1E7` | `#F4859F` / `rgba(244,133,159,.14)` | failed, disputed, tampered |
+Light is the default; dark follows `prefers-color-scheme` (two `theme-color` metas keep the iPhone status bar in step).
 
-**Dark is the default theme** (`data-theme="dark"` on `<html>` in `base.html`). A page can switch to light by
-overriding the `theme` block with `light`.
+| Token | Light | Dark |
+|---|---|---|
+| `--paper` (page) | `#F6F6F4` | `#0B0B0D` |
+| `--surface` (cards) | `#FFFFFF` | `#141417` |
+| `--ink` / `--ink-2` / `--ink-3` | `#111113` / `#66666E` / `#9A9AA2` | `#F4F4F2` / `#A3A3AB` / `#6E6E76` |
+| `--line` | `#E6E6E2` | `#26262B` |
+| `--accent` | `#5B4CF0` | `#8F84FF` |
+| `--ok` | `#12805C` | `#4ADE9B` |
+| `--warn` | `#A15C07` | `#F5B94A` |
+| `--bad` | `#D42B3C` | `#FF7A86` |
 
-Contrast: ink on paper ≈ 15:1; ink-2 on paper ≈ 6.6:1; white on accent ≈ 5.2:1 (AA for body text).
-Semantic states always pair colour with a word or symbol (✓, ✗, "pending").
+Each status colour has a `-tint` background. Colour never carries meaning alone: every status also has a word.
 
 ## Spacing, radii, elevation
 
-- **Spacing** (4px base): `4, 8, 12, 16, 24, 32, 48, 64, 96`. Sections on the landing page use 64–96; cards use 16–24 inside.
-- **Radii:** `--r-sm 6px` (pills' inner, inputs), `--r-md 10px` (buttons, rows), `--r-lg 16px` (cards), `999px` (pills, avatars).
-- **Elevation:**
-  - `e0`: 1px `--line` border, no shadow (default for everything).
-  - `e1`: `0 1px 0 var(--line), 0 6px 16px rgba(30,27,22,.06)` (cards that float over paper).
-  - `e2`: `0 14px 36px rgba(30,27,22,.14)` (sticky pay bar, the landing receipt).
-- **Receipt edge:** zig-zag mask (14px teeth) on `.receipt` / `.hero` and the guest's item list.
-- **Bills are white paper on every theme.** `.hero`, `.receipt`, the guest item list and item tables re-declare the light
-  tokens, so a bill reads as dark ink on a white slip even on the dark app.
+Radii `--r-sm` 8px, `--r-md` 12px, `--r-lg` 18px (cards), `--r-xl` 24px. Base spacing 1.15rem. Cards are separated by
+a hairline border and a very soft shadow, not by heavy elevation.
 
 ## App shell
 
-Every page except the landing page is a phone app: one 480px column, a compact top bar and a fixed bottom tab bar
-(Table, Home, Subscriptions, Ledger) with line icons. On wider screens the column stays centred on a darker backdrop.
-The sticky pay bar sits just above the tab bar.
+- **Top bar:** frosted (`backdrop-filter`), logo + “Hekate”, breadcrumbs under it.
+- **Tab bar:** five tabs (Table, Order, Home, Subscriptions, Ledger) with line icons, frosted, fixed to the bottom on
+  phones with safe-area padding for the iPhone home indicator. On a desktop with a mouse
+  (`(hover:hover) and (pointer:fine)`) the page is framed like a phone and the tab bar floats.
+- Content column is phone-first, about 34rem wide at most; no horizontal scroll down to 360px.
 
 ## Components
 
-Buttons (primary = accent fill; outline = surface + line; ghost = text), status pills (word + dot), avatars (flat
-fills from five muted earth tones, initial in Schibsted 700), list rows, segmented tabs, tap-to-claim rows, the sticky
-pay bar, stat blocks (mono label over serif figure), and the receipt surface.
+- **Cards** (`.card`, `.card-title`) for each block of a page.
+- **Mode list** (`.modes`, `.mode`) on the start page: one grouped panel, icon + title + hint + chevron.
+- **Row lists** (`.rowlist`, `.rowlink`) for past bills, orders, flats and plans; text truncates rather than overflowing.
+- **Status pills** (`.tag ok|warn|bad|info|plain`): a dot and a word. Raw states go through the `label` filter
+  (`past_due` → “Payment failed”, `held` → “Card held”).
+- **Receipt** (`.receipt`, `#guest-items .rows`): paper colour, mono amounts, torn edge (`--teeth`). Only for bills and tickets.
+- **Notices** (`.notice`, `.notice.bad`) and **empty states** (`.empty`).
+- **Icons:** `{{ icon('receipt') }}` renders an inline SVG line icon from `ICONS` in `app/main.py`
+  (receipt, bag, home, repeat, ledger, link, pin, forward, play, check, users). **No emoji** anywhere in the UI.
+- **Money:** always through the `eur` filter (`€1,234.50`).
 
 ## Motion
 
-150–220ms `cubic-bezier(.2,.7,.2,1)` on colour, border and a 1px lift for hover. A claimed row's check pops once.
-Nothing loops. All transitions and the pop are removed under `prefers-reduced-motion: reduce`.
+Cards `rise` in on load (staggered), confirmations `pop`, live “waiting” dots `pulse`. Durations 160–400ms with
+`--ease`. Everything is switched off under `prefers-reduced-motion`.
 
 ## Accessibility
 
-Semantic landmarks (`header`, `nav`, `main`, `footer`), one `h1` per page, visible 3px accent focus rings on every
-interactive element, `aria-pressed` on claim rows, `aria-current` in navigation, 44px minimum touch targets on
-phones, and no horizontal page scroll at 360px.
+Semantic landmarks, one `h1` per page, visible accent focus rings, `aria-current` in the tab bar, `aria-pressed` on
+claim rows, large touch targets, icons marked `aria-hidden` next to a text label, and contrast checked in both
+themes.
 
 ## Copy rules
 
-Short, concrete and in the user's own words: "Tap what you had", "You owe Sara EUR 12.40", "Card held, not charged".
-No "seamless", "unlock", "revolutionise" or exclamation-mark hype. Say plainly that payments run in Stripe test mode.
+Short, concrete and in the user's own words: “Tap what you had”, “You owe Sara €12.40”, “Card held, not charged”.
+Sentence case. No “seamless”, “unlock” or exclamation-mark hype. Say plainly that payments run in Stripe test mode.

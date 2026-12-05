@@ -62,8 +62,8 @@
         <div class="meta">Paid by {{ e.payer }} · {{ e.category }} · split {{ e.split_rule }}</div>
         <div style="display:flex; gap:.35rem; flex-wrap:wrap; margin-top:.4rem">
           {% if e.source == 'verified' %}<span class="tag info">Verified by Stripe</span>{% else %}<span class="tag">Self-reported</span>{% endif %}
-          <span class="tag {{ 'ok' if e.status in ('agreed', 'resolved', 'settled') else 'bad' if e.status == 'disputed' else 'warn' }}">{{ e.status }}</span>
-          {% if e.receipt_hash %}<span class="tag plain" title="sha256 {{ e.receipt_hash }}">🧾 receipt {{ e.receipt_hash[:8] }}</span>{% endif %}
+          <span class="tag {{ 'ok' if e.status in ('agreed', 'resolved', 'settled') else 'bad' if e.status == 'disputed' else 'warn' }}">{{ e.status|label }}</span>
+          {% if e.receipt_hash %}<span class="tag plain" title="sha256 {{ e.receipt_hash }}">Receipt {{ e.receipt_hash[:8] }}</span>{% endif %}
         </div>
         {% if e.votes %}<div class="meta" style="margin-top:.35rem">{% for v in e.votes %}{{ v.name }} {{ '✓' if v.vote == 'agree' else '✗' }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
         {% if e.status in ('proposed', 'disputed') %}
@@ -97,14 +97,14 @@
   <details class="demo">
     <summary>Demo tools</summary>
     <form method="post" action="/h/{{ group.id }}/fastforward?m={{ m }}" style="margin:0">
-      <button type="submit" class="sm outline">⏩ Fast-forward 48 h</button>
+      <button type="submit" class="sm outline">{{ icon('forward', 'btn-ic') }}Fast-forward 48 h</button>
     </form>
   </details>
 </section>
 
 <section id="tab-add" role="tabpanel" hidden>
   <form method="post" action="/h/{{ group.id }}/expense?m={{ m }}" data-next-tab="expenses" enctype="multipart/form-data" class="card">
-    <div class="card-title"><h3>You paid for something</h3><span class="tag">self-reported</span></div>
+    <div class="card-title"><h3>You paid for something</h3><span class="tag">Self-reported</span></div>
     <input name="description" placeholder="What was it? (optional with a receipt)">
     <div class="grid-2">
       <input name="amount" inputmode="decimal" placeholder="Amount, e.g. 42.80">
@@ -161,7 +161,7 @@
     <form method="post" action="/h/{{ group.id }}/settle?m={{ m }}" data-next-tab="balances" style="margin:1rem 0 0"><button type="submit">Settle up</button></form>
   </div>
   {% else %}
-  <div class="empty">Everyone is even. Nothing to settle. 🎉</div>
+  <div class="empty">{{ icon('check') }}<br>Everyone is even. Nothing to settle.</div>
   {% endif %}
 
   <div hx-get="/h/{{ group.id }}/settlement" hx-trigger="every 2s" hx-swap="innerHTML">

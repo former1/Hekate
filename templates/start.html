@@ -2,29 +2,29 @@
 {% block title %}Hekate · Split the bill, not the stress{% endblock %}
 {% block crumbs_wrap %}{% endblock %}
 {% block content %}
-<div class="eyebrow" style="margin-top:1rem">Hekate</div>
+<div style="height:1rem"></div>
 <h1>Split the bill,<br>not the stress.</h1>
 <p class="sub">What are you splitting today?</p>
 
 <div class="modes" style="margin-top:1.25rem">
   <a class="mode card" href="/t/">
-    <span class="mode-icon" aria-hidden="true">🍕</span>
+    <span class="mode-icon" aria-hidden="true">{{ icon('receipt') }}</span>
     <span><strong>A restaurant bill</strong><small>Scan, tap what you had, pay your part</small></span>
     <span class="chev" aria-hidden="true">›</span></a>
   <a class="mode card" href="/o/">
-    <span class="mode-icon" aria-hidden="true">🥡</span>
+    <span class="mode-icon" aria-hidden="true">{{ icon('bag') }}</span>
     <span><strong>A group lunch order</strong><small>Everyone picks and pays, nobody queues</small></span>
     <span class="chev" aria-hidden="true">›</span></a>
   <a class="mode card" href="/h/">
-    <span class="mode-icon" aria-hidden="true">🏠</span>
+    <span class="mode-icon" aria-hidden="true">{{ icon('home') }}</span>
     <span><strong>The flat</strong><small>Shared shopping and bills, settle up</small></span>
     <span class="chev" aria-hidden="true">›</span></a>
   <a class="mode card" href="/s/">
-    <span class="mode-icon" aria-hidden="true">📺</span>
+    <span class="mode-icon" aria-hidden="true">{{ icon('repeat') }}</span>
     <span><strong>A family plan</strong><small>Everyone pays their seat, every month</small></span>
     <span class="chev" aria-hidden="true">›</span></a>
   <a class="mode card" href="/ledger">
-    <span class="mode-icon" aria-hidden="true">🔗</span>
+    <span class="mode-icon" aria-hidden="true">{{ icon('ledger') }}</span>
     <span><strong>Ledger</strong><small>Every payment, tamper-proof</small></span>
     <span class="chev" aria-hidden="true">›</span></a>
 </div>
@@ -32,11 +32,11 @@
 {% if bill or home or subs %}
 <h2>Pick up where you left off</h2>
 <div class="rowlist">
-  {% if bill %}<a class="rowlink card" href="/t/{{ bill.id }}/host"><span class="mode-icon" aria-hidden="true">🧾</span>
+  {% if bill %}<a class="rowlink card" href="/t/{{ bill.id }}/host"><span class="mode-icon" aria-hidden="true">{{ icon('receipt') }}</span>
     <span class="grow"><strong>{{ bill.name }}</strong><small>Latest bill</small></span><span class="chev" aria-hidden="true">›</span></a>{% endif %}
-  {% if home %}<a class="rowlink card" href="/h/{{ home.id }}"><span class="mode-icon" aria-hidden="true">🏠</span>
+  {% if home %}<a class="rowlink card" href="/h/{{ home.id }}"><span class="mode-icon" aria-hidden="true">{{ icon('home') }}</span>
     <span class="grow"><strong>{{ home.name }}</strong><small>Flat</small></span><span class="chev" aria-hidden="true">›</span></a>{% endif %}
-  {% if subs %}<a class="rowlink card" href="/s/{{ subs.id }}"><span class="mode-icon" aria-hidden="true">📺</span>
+  {% if subs %}<a class="rowlink card" href="/s/{{ subs.id }}"><span class="mode-icon" aria-hidden="true">{{ icon('repeat') }}</span>
     <span class="grow"><strong>{{ subs.name }}</strong><small>Family plan</small></span><span class="chev" aria-hidden="true">›</span></a>{% endif %}
 </div>
 {% endif %}

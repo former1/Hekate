@@ -11,7 +11,7 @@
 
 <section class="hero chain {{ 'is-bad' if verified == 'bad' else 'is-ok' if verified == 'ok' }}">
   <div class="chain-row">
-    <div class="seal" aria-hidden="true">{{ '✗' if verified == 'bad' else '✓' if verified == 'ok' else '🔗' }}</div>
+    <div class="seal" aria-hidden="true">{{ '✗' if verified == 'bad' else '✓' if verified == 'ok' else icon('link') }}</div>
     <div class="grow">
       {% if verified == 'ok' %}<h2>Chain intact</h2><p>All {{ total }} entries checked. Nothing was changed.</p>
       {% elif verified == 'bad' %}<h2>Tampered at entry #{{ bad }}</h2><p>That entry no longer matches its seal, so nothing after it can be trusted.</p>

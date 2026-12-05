@@ -4,17 +4,17 @@
   <div class="stat"><span class="label">Bill total</span><span class="value money">{{ progress.total|eur }}</span></div>
   <div class="stat"><span class="label">Your card</span>
     <span class="value" style="font-size:1rem; padding-top:.45rem">
-      {% if not hold %}<span class="tag">not held yet</span>
-      {% elif hold.status in ('authorized', 'captured') %}<span class="tag ok">{{ 'held' if hold.status == 'authorized' else 'charged' }} · {{ hold.amount_cents|eur }}</span>
-      {% elif hold.status == 'failed' %}<span class="tag bad">failed</span>
-      {% elif hold.status == 'released' %}<span class="tag">released</span>
-      {% else %}<span class="tag warn">waiting for card</span>{% endif %}
+      {% if not hold %}<span class="tag">Not held yet</span>
+      {% elif hold.status in ('authorized', 'captured') %}<span class="tag ok">{{ 'Held' if hold.status == 'authorized' else 'Charged' }} · {{ hold.amount_cents|eur }}</span>
+      {% elif hold.status == 'failed' %}<span class="tag bad">Failed</span>
+      {% elif hold.status == 'released' %}<span class="tag">Released</span>
+      {% else %}<span class="tag warn">Waiting for card</span>{% endif %}
     </span>
   </div>
 </div>
 <progress value="{{ progress.paid }}" max="{{ progress.total or 1 }}" aria-label="{{ progress.pct }} % paid"></progress>
 {% if progress.paid_rows %}
 <ul class="list" style="margin-top:1rem">
-  {% for p in progress.paid_rows %}<li><span class="avatar sm {{ (p.name or 'Guest')|av }}">{{ (p.name or 'G')[:1] }}</span><span class="grow">{{ p.name or 'Guest' }} <span class="tag ok">paid</span></span><span class="amount">{{ p.amount_cents|eur }}</span></li>{% endfor %}
+  {% for p in progress.paid_rows %}<li><span class="avatar sm {{ (p.name or 'Guest')|av }}">{{ (p.name or 'G')[:1] }}</span><span class="grow">{{ p.name or 'Guest' }} <span class="tag ok">Paid</span></span><span class="amount">{{ p.amount_cents|eur }}</span></li>{% endfor %}
 </ul>
 {% else %}<p><small>Nobody has paid yet. Payments appear here live.</small></p>{% endif %}

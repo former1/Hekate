@@ -6,7 +6,7 @@
 <h1>Subscription groups</h1>
 {% if groups %}
 <div class="modes" style="margin-top:1rem">{% for g in groups %}
-  <a class="mode card" href="/s/{{ g.id }}"><span class="mode-icon" aria-hidden="true">📺</span><span><strong>{{ g.name }}</strong></span><span class="chev" aria-hidden="true">›</span></a>
+  <a class="mode card" href="/s/{{ g.id }}"><span class="mode-icon" aria-hidden="true">{{ icon('repeat') }}</span><span><strong>{{ g.name }}</strong></span><span class="chev" aria-hidden="true">›</span></a>
 {% endfor %}</div>
 {% else %}<div class="empty">No groups yet. Create the first one below.</div>{% endif %}
 

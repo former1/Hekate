@@ -12,7 +12,7 @@
   /* 1. Hero: words left, a live-looking receipt right */
   .lede { display: grid; gap: clamp(2rem, 5vw, 4rem); align-items: center; }
   @media (min-width: 880px) { .lede { grid-template-columns: 1.15fr .85fr; } }
-  .lede .display em { font-style: italic; color: var(--accent); }
+  .lede .display em { font-style: normal; color: var(--accent); }
   .lede .sub { font-size: clamp(1.05rem, 2.2vw, 1.25rem); max-width: 34ch; margin-bottom: 2rem; }
   .cta { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
   .cta [role=button] { width: auto; margin: 0; padding-inline: 1.4rem; }
@@ -82,7 +82,7 @@
   .ledger-excerpt .t { color: var(--band-fg); }
   .ledger-excerpt .h { color: color-mix(in srgb, var(--band-fg) 55%, transparent); word-break: break-all; }
   .ledger-excerpt .ok { color: #6BC795; }
-  [data-theme=dark] .ink-band { background: #1C1E22; border-block: 1px solid var(--line); }
+  @media (prefers-color-scheme: dark) { .ink-band { background: #141417; border-block: 1px solid var(--line); } }
 
   /* 5. Questions + start */
   .qa { display: grid; gap: 3rem; }
@@ -176,9 +176,9 @@
       </div>
       <div class="demo-bit" aria-hidden="true">
         <div class="row-mini"><span class="grow"><strong>Spotify Family</strong><br><small class="muted">€17.99 · 6 seats · renews on the 5th</small></span><span class="money">€2.99 each</span></div>
-        <div class="row-mini"><span class="avatar sm c3">A</span><span class="grow">Ali</span><span class="tag ok">paid</span></div>
-        <div class="row-mini"><span class="avatar sm c1">S</span><span class="grow">Sara</span><span class="tag ok">paid</span></div>
-        <div class="row-mini"><span class="avatar sm c4">L</span><span class="grow">Luca</span><span class="tag warn">card retrying</span></div>
+        <div class="row-mini"><span class="avatar sm c3">A</span><span class="grow">Ali</span><span class="tag ok">Paid</span></div>
+        <div class="row-mini"><span class="avatar sm c1">S</span><span class="grow">Sara</span><span class="tag ok">Paid</span></div>
+        <div class="row-mini"><span class="avatar sm c4">L</span><span class="grow">Luca</span><span class="tag warn">Card retrying</span></div>
       </div>
     </article>
   </div>

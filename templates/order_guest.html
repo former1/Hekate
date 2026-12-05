@@ -9,8 +9,8 @@
   {# After Checkout: the ticket. Polls until the webhook has given the pickup number. #}
   {% include "partials/order_ticket.html" %}
 {% else %}
-  <p class="sub">Hi {{ person.name }}! Pick what you want, then pay. The money goes straight to the restaurant.</p>
-  {% if order.pickup_note %}<div class="notice">📍 {{ order.pickup_note }}</div>{% endif %}
+  <p class="sub">Hi {{ person.name }}! Choose from the poll, then pay for your food. The money goes straight to the restaurant.</p>
+  {% if order.pickup_note %}<div class="notice">{{ icon('pin') }}{{ order.pickup_note }}</div>{% endif %}
   {% if error == 'pick' %}<div class="notice bad">Pick at least one dish first.</div>
   {% elif error == 'closed' or order.status != 'open' %}<div class="notice bad">Ordering is closed. Ask {{ order.organizer_name }}.</div>{% endif %}
 
@@ -59,7 +59,7 @@
           var q = parseInt(d.querySelector("input").value, 10) || 0;
           cents += q * parseInt(d.dataset.price, 10); d.classList.toggle("on", q > 0);
         });
-        total.textContent = "EUR " + (cents / 100).toFixed(2);
+        total.textContent = "€" + (cents / 100).toLocaleString("en", {minimumFractionDigits: 2, maximumFractionDigits: 2});
       }
       form.addEventListener("click", function (e) {
         var b = e.target.closest(".step"); if (!b) return;
