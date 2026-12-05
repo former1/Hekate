@@ -17,35 +17,13 @@
 
 {% if error %}<article><mark>{{ error }}</mark></article>{% endif %}
 
-<div class="grid">
-  <article>
-    <header><strong>Add expense</strong> <small>(paid by {{ me }})</small></header>
-    <form method="post" action="/h/{{ group.id }}/expense?m={{ m }}" enctype="multipart/form-data">
-      <input name="description" placeholder="Description (optional with a receipt)">
-      <input name="amount" inputmode="decimal" placeholder="Amount, e.g. 42.80 (optional with a receipt)">
-      <div class="grid">
-        <input name="category" placeholder="Category" value="general">
-        <select name="split_rule">
-          <option value="equal">Split equally</option>
-          <option value="weights">By weights</option>
-          <option value="subset">Only members who use it</option>
-        </select>
-      </div>
-      <label>Receipt photo <input type="file" name="receipt" accept="image/*" capture="environment"></label>
-      <button type="submit">Propose expense</button>
-    </form>
-  </article>
-  <article>
-    <header><strong>Buy for the house</strong> <small>(Verified via Stripe)</small></header>
-    <form method="post" action="/h/{{ group.id }}/buy?m={{ m }}">
-      <input name="description" required placeholder="Dish soap, toilet paper…">
-      <input name="amount" required inputmode="decimal" placeholder="Amount, e.g. 18.40">
-      <button type="submit">Pay with card</button>
-    </form>
-  </article>
-</div>
+<nav class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="expenses">Expenses ({{ feed|length }})</button>
+  <button type="button" role="tab" data-tab="add">Add expense</button>
+  <button type="button" role="tab" data-tab="balances">Balances &amp; settle up</button>
+</nav>
 
-<h2>Expenses</h2>
+<section id="tab-expenses" role="tabpanel">
 <form method="post" action="/h/{{ group.id }}/fastforward?m={{ m }}">
   <button type="submit" class="secondary outline">⏩ Fast-forward 48 h (demo)</button>
 </form>
@@ -84,8 +62,39 @@
 {% else %}
 <p>No expenses yet.</p>
 {% endfor %}
+</section>
 
-<h2>Balances</h2>
+<section id="tab-add" role="tabpanel" hidden>
+<div class="grid">
+  <article>
+    <header><strong>Add expense</strong> <small>(paid by {{ me }})</small></header>
+    <form method="post" action="/h/{{ group.id }}/expense?m={{ m }}" data-next-tab="expenses" enctype="multipart/form-data">
+      <input name="description" placeholder="Description (optional with a receipt)">
+      <input name="amount" inputmode="decimal" placeholder="Amount, e.g. 42.80 (optional with a receipt)">
+      <div class="grid">
+        <input name="category" placeholder="Category" value="general">
+        <select name="split_rule">
+          <option value="equal">Split equally</option>
+          <option value="weights">By weights</option>
+          <option value="subset">Only members who use it</option>
+        </select>
+      </div>
+      <label>Receipt photo <input type="file" name="receipt" accept="image/*" capture="environment"></label>
+      <button type="submit">Propose expense</button>
+    </form>
+  </article>
+  <article>
+    <header><strong>Buy for the house</strong> <small>(Verified via Stripe)</small></header>
+    <form method="post" action="/h/{{ group.id }}/buy?m={{ m }}">
+      <input name="description" required placeholder="Dish soap, toilet paper…">
+      <input name="amount" required inputmode="decimal" placeholder="Amount, e.g. 18.40">
+      <button type="submit">Pay with card</button>
+    </form>
+  </article>
+</div>
+</section>
+
+<section id="tab-balances" role="tabpanel" hidden>
 <table>
   <thead><tr><th>Member</th><th>Balance</th></tr></thead>
   <tbody>
@@ -97,10 +106,44 @@
 {% if plan %}
 <p>Settle-up plan ({{ plan|length }} transfer{{ '' if plan|length == 1 else 's' }}):</p>
 <ul>{% for p in plan %}<li>{{ p.from }} pays {{ p.to }} {{ p.cents|eur }}</li>{% endfor %}</ul>
-<form method="post" action="/h/{{ group.id }}/settle?m={{ m }}"><button type="submit">Settle up</button></form>
+<form method="post" action="/h/{{ group.id }}/settle?m={{ m }}" data-next-tab="balances"><button type="submit">Settle up</button></form>
 {% endif %}
 
 <div hx-get="/h/{{ group.id }}/settlement" hx-trigger="every 2s" hx-swap="innerHTML">
   {% include "partials/settlement.html" %}
 </div>
+</section>
+
+<style>
+  .tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  .tabs button { width: auto; margin: 0; }
+  .tabs button:not([aria-selected="true"]) { --pico-background-color: transparent; --pico-color: var(--pico-primary); }
+</style>
+<script>
+  // Tabs are client-side only. The page remembers the open tab across the redirect after a form,
+  // and forms say which tab to land on next (data-next-tab).
+  (function () {
+    var key = "home-tab-{{ group.id }}";
+    var params = new URLSearchParams(location.search);
+    function show(name) {
+      document.querySelectorAll(".tabs [data-tab]").forEach(function (b) {
+        var on = b.dataset.tab === name;
+        b.setAttribute("aria-selected", on);
+        document.getElementById("tab-" + b.dataset.tab).hidden = !on;
+      });
+      sessionStorage.setItem(key, name);
+    }
+    document.querySelectorAll(".tabs [data-tab]").forEach(function (b) {
+      b.addEventListener("click", function () { show(b.dataset.tab); });
+    });
+    document.querySelectorAll("form[data-next-tab]").forEach(function (f) {
+      f.addEventListener("submit", function () { sessionStorage.setItem(key, f.dataset.nextTab); });
+    });
+    var start = params.get("tab")
+      || (params.has("settled") ? "balances" : null)
+      || (params.has("bought") ? "expenses" : null)
+      || sessionStorage.getItem(key) || "expenses";
+    show(document.getElementById("tab-" + start) ? start : "expenses");
+  })();
+</script>
 {% endblock %}
