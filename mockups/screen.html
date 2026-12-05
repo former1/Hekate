@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Table 7 · flat phone screen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="screen.css">
+<style>
+  body { margin: 0; background: #E9E3D8; display: grid; place-items: center; min-height: 100vh; }
+  /* Flat device: plain rounded frame, no perspective, no photo effects. Transparent outside the frame. */
+  #flat { padding: 0; background: transparent; }
+  .frame { width: 414px; box-sizing: border-box; padding: 12px; border-radius: 62px; background: #1C1B19; }
+  .frame .screen { border-radius: 50px; }
+  .island { position: absolute; top: 11px; left: 50%; width: 122px; height: 35px; margin-left: -61px; border-radius: 20px; background: #000; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="flat"><div class="frame"><div id="s" style="position:relative"></div></div></div>
+<script src="screen.js"></script>
+<script>
+  renderScreen(document.getElementById('s'), { notifications: new URLSearchParams(location.search).has('notes') });
+  document.querySelector('.screen').insertAdjacentHTML('afterbegin', '<div class="island"></div>');
+</script>
+</body>
+</html>

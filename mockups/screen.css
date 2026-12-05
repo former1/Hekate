@@ -1,0 +1,77 @@
+/* Phone screen: 390 x 844 pt (iPhone 15/16 class). Warm neutral, one teal accent. */
+.screen {
+  --bg: #F6F2EB; --surface: #FFFFFF; --ink: #1C1B19; --ink-2: #66625B; --line: #E7E1D6;
+  --teal: #0F766E; --teal-ink: #FFFFFF; --teal-tint: #DDF0EC;
+  --ok: #1F7A4D; --ok-tint: #DFF2E7; --amber: #9A5B00; --amber-tint: #FCEBCB; --grey: #5F5C57; --grey-tint: #ECE8E1;
+  position: relative; width: 390px; height: 844px; overflow: hidden; background: var(--bg); color: var(--ink);
+  font-family: "Schibsted Grotesk", "Helvetica Neue", Helvetica, sans-serif; font-size: 16px; line-height: 1.35;
+  display: flex; flex-direction: column; -webkit-font-smoothing: antialiased;
+}
+.screen * { box-sizing: border-box; }
+/* Figures: IBM Plex Sans tabular numerals keep a normal-width decimal point, so amounts line up and still read naturally */
+.screen .num, .progress .big, .progress .of, .bar-legend, .amt, .cta button { font-family: "IBM Plex Sans", "Schibsted Grotesk", sans-serif; }
+.statusbar { height: 54px; padding: 18px 30px 0 34px; display: flex; justify-content: space-between; align-items: center; font-size: 16.5px; }
+.statusbar .sb-ic { display: flex; gap: 6px; align-items: center; }
+.statusbar svg { height: 12px; fill: currentColor; }
+.statusbar svg:last-child { height: 13px; }
+
+.nav { padding: 6px 20px 4px; }
+.back { display: inline-flex; align-items: center; gap: 4px; color: var(--teal); font-size: 16px; font-weight: 500; }
+.back svg { width: 10px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.nav h1 { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin: 10px 0 2px; line-height: 1.1; }
+.nav .meta { margin: 0; color: var(--ink-2); font-size: 14px; }
+
+.progress { margin: 16px 16px 0; padding: 16px 16px 14px; background: var(--surface); border-radius: 16px; border: 1px solid var(--line); }
+.progress .fig { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.progress .big { font-size: 30px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.progress .of { color: var(--ink-2); font-size: 15px; font-variant-numeric: tabular-nums; }
+.bar { height: 10px; border-radius: 99px; background: var(--grey-tint); margin: 12px 0 8px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--teal); border-radius: 99px; }
+.bar-legend { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.bar-legend span:first-child { color: var(--teal); font-weight: 650; }
+
+.sec { margin: 22px 20px 8px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.members { list-style: none; margin: 0 16px; padding: 0 14px; background: var(--surface); border-radius: 16px; border: 1px solid var(--line); }
+.member { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; min-height: 68px; padding: 10px 0;
+          border-bottom: 1px solid var(--line); }
+.member:last-child { border-bottom: 0; }
+.av svg { width: 44px; height: 44px; display: block; }
+.who { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.nm { font-weight: 650; font-size: 17px; }
+.me { font-size: 11px; font-weight: 650; color: var(--teal); background: var(--teal-tint); border-radius: 99px; padding: 1px 7px; margin-left: 4px;
+      vertical-align: 2px; }
+.amt { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; padding: 2px 9px 2px 7px; border-radius: 99px; }
+.chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chip.paid { color: var(--ok); background: var(--ok-tint); }
+.chip.auth { color: var(--amber); background: var(--amber-tint); }
+.chip.pending { color: var(--grey); background: var(--grey-tint); }
+
+.cta { margin-top: auto; padding: 14px 16px 8px; }
+.cta button { all: unset; box-sizing: border-box; display: block; width: 100%; text-align: center; background: var(--teal); color: var(--teal-ink);
+              font-size: 17px; font-weight: 600; padding: 16px; border-radius: 14px; font-variant-numeric: tabular-nums;
+              font-family: "IBM Plex Sans", "Schibsted Grotesk", sans-serif;
+              box-shadow: 0 6px 16px rgba(15, 118, 110, .25); }
+.cta p { margin: 8px 0 0; text-align: center; font-size: 12.5px; color: var(--ink-2); }
+.summary { margin: 14px 16px 0; padding: 4px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.summary div { display: flex; justify-content: space-between; padding: 9px 0; font-size: 15px; color: var(--ink-2); border-bottom: 1px solid var(--line); }
+.summary div:last-child { border-bottom: 0; color: var(--ink); font-weight: 650; }
+.summary b { font-weight: inherit; font-family: "IBM Plex Sans", sans-serif; font-variant-numeric: tabular-nums; }
+.home-ind { width: 134px; height: 5px; border-radius: 3px; background: var(--ink); margin: 10px auto 8px; }
+
+/* Notification banners slide over the top of the screen */
+.notes { position: absolute; top: 52px; left: 10px; right: 10px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
+.note { display: grid; grid-template-columns: 38px 1fr; gap: 10px; padding: 12px 14px; border-radius: 22px;
+        background: #FBF9F5; box-shadow: 0 10px 30px rgba(28, 27, 25, .18), 0 1px 0 rgba(28, 27, 25, .05); }
+.note:nth-child(2) { margin-inline: 6px; }
+.app-ic { width: 38px; height: 38px; border-radius: 10px; background: var(--teal); color: #fff; display: grid; place-items: center;
+          font-size: 22px; font-weight: 700; }
+.note-top { display: flex; justify-content: space-between; font-size: 13.5px; }
+.note-top span { color: var(--ink-2); font-size: 12.5px; }
+.note p { margin: 2px 0 0; font-size: 14px; line-height: 1.3; }
+.note code { white-space: nowrap; font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-size: 12.5px; }
+
+/* With banners showing, the page sits below them so the table name and the collected total stay readable */
+.screen.has-notes .nav { margin-top: 166px; }
+.screen.has-notes .members .member { min-height: 62px; padding: 7px 0; }
+.screen.has-notes .summary { display: none; }

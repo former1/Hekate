@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share the bill, not the stress · scene</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="screen.css">
+<style>
+  body { margin: 0; background: #DDD6CA; }
+  /* 1600 x 1000 artboard, exported at 2x */
+  #scene { position: relative; width: 1600px; height: 1000px; overflow: hidden; background: #F3EDE3;
+           font-family: "Schibsted Grotesk", "Helvetica Neue", sans-serif; color: #1C1B19; }
+
+  /* ---- Left: warm neutral hero ---- */
+  .hero { position: absolute; left: 0; top: 0; bottom: 0; width: 680px; box-sizing: border-box; padding: 64px 56px 64px 80px; display: flex; flex-direction: column; justify-content: center; }
+  .kicker { font-size: 15px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #0F766E; }
+  .hero h1 { font-size: 72px; line-height: 1.0; letter-spacing: -.035em; font-weight: 800; margin: 22px 0 26px; }
+  .hero h1 em { font-style: normal; color: #0F766E; }
+  .hero p { font-size: 21px; line-height: 1.5; color: #5A564F; max-width: 25ch; margin: 0; }
+  .facts { margin-top: 72px; display: flex; gap: 40px; padding-top: 28px; border-top: 1px solid #DDD4C6; }
+  .facts div { font-size: 14px; color: #5A564F; }
+  .facts b { display: block; font-family: "IBM Plex Sans", sans-serif; font-size: 26px; color: #1C1B19; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* ---- Right: the table, photographed ---- */
+  .table { position: absolute; left: 680px; top: 0; right: 0; bottom: 0; overflow: hidden; border-radius: 0;
+           background:
+             radial-gradient(120% 90% at 18% 8%, rgba(255, 228, 190, .38), rgba(255, 228, 190, 0) 55%),   /* window light */
+             radial-gradient(140% 120% at 70% 70%, rgba(0, 0, 0, 0) 45%, rgba(25, 12, 4, .45) 100%),       /* vignette */
+             url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.16 0.0035' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .16  0 0 0 0 .07  0 0 0 0 .02  0 0 0 1.4 -.15'/%3E%3C/filter%3E%3Crect width='1000' height='1000' filter='url(%23g)'/%3E%3C/svg%3E") 0 0 / 1000px 1000px,
+             repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 248px, rgba(30, 14, 4, .55) 248px 251px, rgba(255, 220, 180, .10) 251px 253px),
+             linear-gradient(90deg, #8A5631, #7A4826 40%, #91603A 70%, #784525);
+           box-shadow: inset 18px 0 30px -18px rgba(0,0,0,.35); }
+  .table::after { /* fine pores */
+    content: ""; position: absolute; inset: 0; opacity: .35; mix-blend-mode: multiply;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .3  0 0 0 0 .18  0 0 0 0 .08  0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  /* Out-of-focus props: plate, cutlery, glass (shallow depth of field = blur) */
+  .plate { position: absolute; width: 560px; height: 560px; right: -230px; top: -170px; border-radius: 50%; filter: blur(7px);
+           background: radial-gradient(circle at 50% 50%, #FBF8F2 0 52%, #EFE9DE 56%, #FFFDF8 64%, #F4EFE6 74%, #E2DACB 77%, rgba(0,0,0,0) 78%);
+           box-shadow: 30px 40px 70px rgba(30, 14, 4, .45); }
+  .plate::after { content: ""; position: absolute; left: 33%; top: 38%; width: 34%; height: 26%; border-radius: 50%;
+                  background: radial-gradient(circle at 40% 45%, #D9A25B, #B5652E 55%, rgba(181, 101, 46, 0) 72%); opacity: .75; }
+  .knife, .fork { position: absolute; width: 22px; border-radius: 11px; filter: blur(5px);
+                  background: linear-gradient(90deg, #8F9396, #E4E6E8 45%, #A3A7AA 60%, #707477);
+                  box-shadow: 14px 18px 22px rgba(30, 14, 4, .45); transform: rotate(32deg); }
+  .knife { height: 300px; right: 300px; top: -90px; }
+  .fork { height: 270px; right: 350px; top: -80px; width: 26px; }
+  .glass { position: absolute; width: 250px; height: 250px; left: 40px; bottom: -40px; border-radius: 50%; filter: blur(6px);
+           background:
+             radial-gradient(circle at 38% 34%, rgba(255,255,255,.75) 0 4%, rgba(255,255,255,0) 14%),
+             radial-gradient(circle, rgba(220, 238, 240, .18) 0 66%, rgba(255,255,255,.65) 69%, rgba(255,255,255,.15) 74%, rgba(255,255,255,.55) 78%, rgba(0,0,0,0) 80%);
+           box-shadow: 40px 30px 60px rgba(30, 14, 4, .35); }
+  .glass::after { content: ""; position: absolute; inset: 22%; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); }
+
+  /* ---- Phone, tilted and in focus ---- */
+  .phone-wrap { position: absolute; left: 250px; top: 70px; width: 414px; height: 868px;
+                transform: perspective(2600px) rotateX(8deg) rotateZ(-10deg) scale(.95); transform-origin: 50% 50%; }
+  .phone-shadow { position: absolute; inset: 40px -10px -30px 50px; border-radius: 70px; background: rgba(28, 12, 2, .55); filter: blur(34px);
+                  transform: translate(46px, 46px); }
+  .phone { position: relative; width: 414px; height: 868px; padding: 12px; box-sizing: border-box; border-radius: 64px;
+           background: #17181A;
+           box-shadow: inset 0 0 0 2px #4A4D52, inset 0 0 0 4px #17181A, 0 2px 0 1px #2A2C30, 0 14px 30px rgba(28, 12, 2, .35); }
+  .phone .screen { border-radius: 52px; }
+  .phone .island { position: absolute; top: 11px; left: 50%; width: 122px; height: 35px; margin-left: -61px; border-radius: 20px; background: #000; z-index: 9; }
+  .btn { position: absolute; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #2A2C30, #5A5E64); }
+  .btn.a { left: -4px; top: 170px; height: 34px; } .btn.b { left: -4px; top: 225px; height: 64px; } .btn.c { left: -4px; top: 300px; height: 64px; }
+  .btn.d { right: -4px; top: 250px; height: 100px; }
+  .glare { position: absolute; inset: 12px; border-radius: 52px; pointer-events: none; z-index: 20;
+           background: linear-gradient(118deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 28%); }
+
+  .caption { position: absolute; right: 28px; bottom: 24px; font-family: "IBM Plex Mono", monospace; font-size: 15px; color: #FBF6EE;
+             background: rgba(28, 20, 12, .55); padding: 7px 12px; border-radius: 8px; letter-spacing: .01em; }
+</style>
+</head>
+<body>
+<div id="scene">
+  <section class="hero">
+    <div class="kicker">Group bills, split by item</div>
+    <h1>Share the bill,<br><em>not the stress.</em></h1>
+    <p>Everyone taps what they had and pays their own share from their phone. Nobody fronts the whole table.</p>
+    <div class="facts">
+      <div><b>4</b>people at Table 7</div>
+      <div><b>€&#8239;90.00</b>bill incl. tip</div>
+      <div><b>75%</b>collected</div>
+    </div>
+  </section>
+
+  <div class="table" aria-hidden="true">
+    <div class="plate"></div><div class="fork"></div><div class="knife"></div><div class="glass"></div>
+    <div class="phone-wrap">
+      <div class="phone-shadow"></div>
+      <div class="phone">
+        <span class="btn a"></span><span class="btn b"></span><span class="btn c"></span><span class="btn d"></span>
+        <div id="s" style="position:relative"></div>
+        <div class="glare"></div>
+      </div>
+    </div>
+  </div>
+  <div class="caption">Prototype. Test mode only.</div>
+</div>
+<script src="screen.js"></script>
+<script>
+  renderScreen(document.getElementById('s'), { notifications: true });
+  document.querySelector('.screen').insertAdjacentHTML('afterbegin', '<div class="island"></div>');
+</script>
+</body>
+</html>
