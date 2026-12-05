@@ -633,16 +633,91 @@ def ledger_module():
         return None
 
 
+MONEY_ENTRIES = {"hold_authorized", "share_paid", "bill_closed", "house_purchase", "settlement_paid", "transfer_sent",
+                 "member_subscribed", "invoice_paid"}
+PROBLEM_ENTRIES = {"iou", "invoice_failed", "expense_disputed"}
+
+
+def _ledger_lookups() -> dict:
+    """Names for every id a ledger payload can mention, loaded once per page."""
+    def names(sql):
+        return {r["id"]: r["name"] for r in db.query(sql)}
+    return {
+        "member": names("SELECT id, name FROM members"),
+        "group": names("SELECT id, name FROM groups"),
+        "bill": names("SELECT b.id, g.name FROM bills b JOIN groups g ON g.id = b.group_id"),
+        "item": names("SELECT id, name FROM items"),
+        "expense": names("SELECT id, description AS name FROM expenses"),
+        "service": names("SELECT id, name FROM services"),
+    }
+
+
+def describe_entry(entry_type: str, p: dict, L: dict) -> dict:
+    """One ledger entry as a plain sentence: {"text", "cents", "kind"} (kind: money | problem | activity)."""
+    def n(kind, key):
+        return L[kind].get(p.get(key), f"{kind} #{p.get(key)}" if p.get(key) is not None else "someone")
+    mem, bill, exp, svc, grp = (lambda k="member_id": n("member", k)), (lambda: n("bill", "bill_id")), \
+        (lambda: n("expense", "expense_id")), (lambda: n("service", "service_id")), (lambda: n("group", "group_id"))
+    cents = p.get("amount_cents")
+    text = {
+        "demo_seeded": lambda: "Demo data loaded",
+        "group_created": lambda: f"{grp()} created" + (f" with {', '.join(p['members'])}" if p.get("members") else ""),
+        "bill_created": lambda: f"{n('member', 'host_member_id')} opened {bill()} · {len(p.get('items') or [])} items"
+                                + (" read from a receipt photo" if p.get("source") == "receipt" else ""),
+        "member_joined": lambda: f"{mem()} joined {bill()}",
+        "item_claimed": lambda: f"{mem()} had the {n('item', 'item_id')}",
+        "item_unclaimed": lambda: f"{mem()} removed the {n('item', 'item_id')}",
+        "leftovers_split": lambda: f"Unclaimed items at {bill()} split between everyone",
+        "hold_authorized": lambda: f"{mem()}'s card is holding the bill at {bill()}",
+        "share_paid": lambda: f"{mem()} paid their share at {bill()}",
+        "bill_closed": lambda: f"{bill()} closed · host's card charged for the rest",
+        "iou": lambda: f"{n('member', 'debtor')} owes {n('member', 'creditor')}",
+        "expense_proposed": lambda: f"{n('member', 'paid_by')} added {p.get('description') or exp()}",
+        "expense_voted": lambda: f"{mem()} {'agreed to' if p.get('vote') == 'agree' else 'disputed'} {exp()}",
+        "expense_agreed": lambda: f"{exp()} agreed by everyone",
+        "expense_disputed": lambda: f"{exp()} disputed",
+        "expense_resolved": lambda: f"{exp()} resolved",
+        "house_purchase": lambda: f"{mem()} bought {exp()} for the house",
+        "settlement_created": lambda: f"Settle-up started in {grp()} · {len(p.get('lines') or [])} payment(s)",
+        "settlement_paid": lambda: f"{n('member', 'from_member')} paid their settle-up",
+        "transfer_sent": lambda: f"Money sent to {n('member', 'to_member')}",
+        "service_created": lambda: f"{p.get('name') or svc()} added · {p.get('seats')} seats",
+        "member_subscribed": lambda: f"{mem()} joined {svc()}",
+        "invoice_paid": lambda: f"{mem()} paid their {svc()} share",
+        "invoice_failed": lambda: f"{mem()}'s card failed for {svc()}",
+        "subscription_canceled": lambda: f"{mem()} left {svc()}",
+        "price_changed": lambda: f"{svc()} price changed",
+        "clock_advanced": lambda: f"Demo: billing clock moved {p.get('days')} days ahead",
+        "payouts_started": lambda: f"{mem()} started payout setup",
+        "payouts_ready": lambda: f"{mem()} can now receive money",
+    }.get(entry_type)
+    if entry_type == "bill_closed":
+        cents = p.get("captured_cents")
+    elif entry_type in ("service_created", "price_changed"):
+        cents = p.get("total_cents") or p.get("new_total_cents")
+    try:
+        sentence = text() if text else entry_type.replace("_", " ").capitalize()
+    except Exception:  # an odd payload must never break the page
+        sentence = entry_type.replace("_", " ").capitalize()
+    kind = "money" if entry_type in MONEY_ENTRIES else "problem" if entry_type in PROBLEM_ENTRIES else "activity"
+    return {"text": sentence, "cents": cents, "kind": kind}
+
+
 @app.get("/ledger")
-def ledger_page(request: Request, verified: str | None = None, bad: int | None = None, tampered: int | None = None):
+def ledger_page(request: Request, verified: str | None = None, bad: int | None = None, tampered: int | None = None,
+                show: str = "all"):
     lg = ledger_module()
     rows = lg.entries() if lg else []
+    lookups = _ledger_lookups() if rows else {}
     for r in rows:
-        payload = r.get("payload") or {}
-        r["summary"] = ", ".join(f"{k}={v}" for k, v in payload.items() if not isinstance(v, (list, dict)))[:160]
+        r.update(describe_entry(r["entry_type"], r.get("payload") or {}, lookups))
+        r["day"], _, r["time"] = (r["created_at"] or "").partition(" ")
+    total = len(rows)
+    if show in ("money", "problem"):
+        rows = [r for r in rows if r["kind"] == show]
     return templates.TemplateResponse(request, "ledger.html", {
-        "rows": rows, "available": lg is not None, "verified": verified, "bad": bad, "tampered": tampered,
-        "stripe_search": STRIPE_SEARCH})
+        "rows": rows, "total": total, "show": show, "available": lg is not None, "verified": verified,
+        "bad": bad, "tampered": tampered, "stripe_search": STRIPE_SEARCH})
 
 
 @app.post("/ledger/verify")

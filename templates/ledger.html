@@ -4,59 +4,92 @@
 {% block content %}
 <div class="eyebrow">Audit</div>
 <h1>Ledger</h1>
-<p class="sub">Every payment and change, newest first. Each entry is sealed with a hash of the one before it, so any edit breaks the chain.</p>
+<p class="sub">Everything that happened, newest first. Each entry is sealed to the one before it, so nobody can quietly edit history.</p>
 {% if not available %}
 <div class="notice bad">The ledger module isn't available yet.</div>
 {% else %}
+
 <section class="hero chain {{ 'is-bad' if verified == 'bad' else 'is-ok' if verified == 'ok' }}">
-  <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap; position:relative; z-index:1">
+  <div class="chain-row">
     <div class="seal" aria-hidden="true">{{ '✗' if verified == 'bad' else '✓' if verified == 'ok' else '🔗' }}</div>
-    <div style="flex:1; min-width:180px">
-      {% if verified == 'ok' %}<h2 style="margin:0">Chain intact</h2><p>{{ rows|length }} entries checked. Nothing has been changed.</p>
-      {% elif verified == 'bad' %}<h2 style="margin:0">Tampered at entry #{{ bad }}</h2><p>That entry no longer matches its hash, so every entry after it is untrusted.</p>
-      {% else %}<h2 style="margin:0">{{ rows|length }} entries</h2><p>Check the chain to prove nothing was edited.</p>{% endif %}
+    <div class="grow">
+      {% if verified == 'ok' %}<h2>Chain intact</h2><p>All {{ total }} entries checked. Nothing was changed.</p>
+      {% elif verified == 'bad' %}<h2>Tampered at entry #{{ bad }}</h2><p>That entry no longer matches its seal, so nothing after it can be trusted.</p>
+      {% else %}<h2>{{ total }} entries</h2><p>Check the chain to prove nothing was edited.</p>{% endif %}
     </div>
-    <form method="post" action="/ledger/verify" style="margin:0"><button type="submit" class="sm">Check the chain</button></form>
   </div>
+  <form method="post" action="/ledger/verify" style="margin:.9rem 0 0"><button type="submit" class="sm">Check the chain</button></form>
 </section>
 {% if tampered %}<div class="notice">Entry #{{ tampered }} was edited directly in the database. Now press “Check the chain”.</div>{% endif %}
 
-<div class="card">
-<ul class="list timeline">
+<nav class="filters" aria-label="Show">
+  <a href="/ledger" {% if show not in ('money', 'problem') %}aria-current="true"{% endif %}>All</a>
+  <a href="/ledger?show=money" {% if show == 'money' %}aria-current="true"{% endif %}>Payments</a>
+  <a href="/ledger?show=problem" {% if show == 'problem' %}aria-current="true"{% endif %}>IOUs &amp; problems</a>
+</nav>
+
+{% set ns = namespace(day=None) %}
 {% for r in rows %}
-  <li class="{{ 'bad' if bad == r.id }}">
+  {% if r.day != ns.day %}
+    {% if ns.day is not none %}</ul></div>{% endif %}
+    {% set ns.day = r.day %}
+    <h3 class="day">{{ r.day }}</h3>
+    <div class="card entries"><ul class="list">
+  {% endif %}
+  <li class="entry {{ r.kind }} {{ 'bad' if bad == r.id }}">
     <span class="dot" aria-hidden="true"></span>
     <div class="grow">
-      <div class="title"><code>{{ r.entry_type }}</code> <span class="muted"><small>#{{ r.id }}</small></span></div>
-      {% if r.summary %}<div class="meta">{{ r.summary }}</div>{% endif %}
-      <div class="meta">{{ r.created_at }} · hash <code>{{ r.hash[:10] }}</code>
-        {% if r.stripe_id %}· <a href="{{ stripe_search }}{{ r.stripe_id }}" target="_blank" rel="noopener">{{ r.stripe_id[:22] }}{{ '…' if r.stripe_id|length > 22 }}</a>{% endif %}</div>
+      <div class="title">{{ r.text }}</div>
+      <div class="meta">
+        {{ r.time[:5] }} · #{{ r.id }} · <code title="Seal (hash) of this entry">{{ r.hash[:8] }}</code>
+        {% if r.stripe_id %}· <a href="{{ stripe_search }}{{ r.stripe_id }}" target="_blank" rel="noopener">Stripe ↗</a>{% endif %}
+      </div>
     </div>
+    {% if r.cents %}<span class="amount money">{{ r.cents|eur }}</span>{% endif %}
   </li>
+  {% if loop.last %}</ul></div>{% endif %}
 {% else %}
-  <li><div class="empty" style="width:100%">No entries yet.</div></li>
+  <div class="empty">{{ 'Nothing here yet.' if show in ('money', 'problem') else 'No entries yet.' }}</div>
 {% endfor %}
-</ul>
-</div>
 
 <details class="demo">
   <summary>Demo tools</summary>
   <form method="post" action="/ledger/tamper" style="margin:0"><button type="submit" class="sm outline">Tamper with an entry</button></form>
-  <p><small>Edits one entry directly in the database, without fixing its hash. Then check the chain.</small></p>
+  <p><small>Edits one entry directly in the database without fixing its seal. Then check the chain.</small></p>
 </details>
 {% endif %}
 <style>
+  .chain-row { display: flex; align-items: center; gap: 1rem; position: relative; z-index: 1; }
+  .chain-row .grow { flex: 1; min-width: 0; }
+  .chain h2 { margin: 0; font-size: 1.35rem; }
+  .chain p { margin: .15rem 0 0; }
+  .chain form { position: relative; z-index: 1; }
   .chain.is-bad { background: var(--bad-tint); border-color: var(--bad); }
-  .chain.is-bad .seal { background: var(--bad); color: var(--paper); border-color: var(--bad); }
-  .chain.is-ok .seal { background: var(--ok); color: var(--paper); border-color: var(--ok); }
-  .seal { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; font-weight: 800;
-          background: var(--surface-2); border: 1px solid var(--line); font-family: var(--mono); }
-  .timeline > li { position: relative; padding-left: 1.4rem; }
-  .timeline .dot { position: absolute; left: 0; top: 1.25rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); }
-  .timeline > li:first-child .dot { top: .35rem; }
-  .timeline > li.bad { background: var(--bad-tint); border-radius: 10px; padding-right: .6rem; }
-  .timeline > li.bad .dot { background: var(--bad); }
-  .timeline code { font-size: .8rem; background: var(--surface-2); color: var(--ink); }
-  .timeline .meta { word-break: break-word; }
+  .chain.is-bad .seal { background: var(--bad); color: #fff; border-color: var(--bad); }
+  .chain.is-ok .seal { background: var(--ok); color: #fff; border-color: var(--ok); }
+  .seal { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.2rem;
+          font-weight: 800; background: var(--surface-2); border: 1px solid var(--line); font-family: var(--mono); }
+
+  .filters { display: flex; justify-content: flex-start; gap: .4rem; margin: 1.5rem 0 .25rem; flex-wrap: wrap; }
+  .filters a { padding: .3rem .8rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2);
+               text-decoration: none; font-size: .85rem; font-weight: 600; }
+  .filters a[aria-current] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  h3.day { font-family: var(--mono); font-size: .72rem; font-weight: 500; text-transform: uppercase; letter-spacing: .08em;
+           color: var(--ink-2); margin: 1.25rem 0 .5rem; }
+  .entries { padding-top: .9rem; padding-bottom: .9rem; }
+  .entry { align-items: flex-start; }
+  .entry .dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; margin-top: .5rem; background: var(--line); }
+  .entry.money .dot { background: var(--ok); }
+  .entry.problem .dot { background: var(--warn); }
+  .entry .grow { flex: 1; min-width: 0; }
+  .entry .title { font-weight: 500; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+  .entry.money .title, .entry.problem .title { font-weight: 650; }
+  .entry .meta { font-size: .76rem; }
+  .entry .meta code { font-size: .72rem; padding: .05rem .3rem; background: var(--surface-2); color: var(--ink-2); }
+  .entry .amount { flex: none; white-space: nowrap; font-weight: 700; margin-top: .05rem; }
+  .entry.problem .amount { color: var(--warn); }
+  .entry.bad { background: var(--bad-tint); border-radius: var(--r-md); padding-inline: .6rem; }
+  .entry.bad .dot { background: var(--bad); }
 </style>
 {% endblock %}
