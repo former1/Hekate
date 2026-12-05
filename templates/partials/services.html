@@ -1,0 +1,37 @@
+{% for svc in services %}
+<article>
+  <header>
+    <strong>{{ svc.name }}</strong> · {{ svc.total_cents|eur }}/month · {{ svc.seats }} seats ·
+    share {{ svc.share_cents|eur }} · renews on the {{ svc.renews_day }}th · owner {{ svc.owner }}
+  </header>
+  <table>
+    <thead><tr><th>Member</th><th>Status</th><th>Last paid</th><th></th></tr></thead>
+    <tbody>
+    {% for row in svc.rows %}
+      {% set st = row.sub.status if row.sub else 'not joined' %}
+      <tr>
+        <td>{{ row.member.name }}</td>
+        <td><mark {% if st == 'active' %}style="background:#2e7d32;color:#fff"{% elif st == 'past_due' %}style="background:#c62828;color:#fff"{% elif st in ('canceled', 'not joined') %}style="background:#9e9e9e;color:#fff"{% endif %}>{{ st }}</mark></td>
+        <td>{{ row.sub.last_paid_at if row.sub and row.sub.last_paid_at else '–' }}</td>
+        <td>
+          {% if not row.sub or st == 'canceled' %}
+            <form method="post" action="/s/{{ group_id }}/join/{{ svc.id }}?m={{ row.member.id }}" style="margin:0"><button type="submit">Join</button></form>
+          {% else %}
+            <div role="group" style="margin:0">
+              <a role="button" class="outline" href="/s/{{ group_id }}/portal?m={{ row.member.id }}">Update card</a>
+              <form method="post" action="/s/{{ group_id }}/leave/{{ svc.id }}?m={{ row.member.id }}" style="margin:0"><button type="submit" class="secondary">Leave</button></form>
+            </div>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <form method="post" action="/s/{{ group_id }}/price/{{ svc.id }}" role="group" style="margin:0">
+    <input name="total" inputmode="decimal" placeholder="New monthly total" required>
+    <button type="submit" class="secondary">Change price</button>
+  </form>
+</article>
+{% else %}
+<p>No services yet. Add one below.</p>
+{% endfor %}

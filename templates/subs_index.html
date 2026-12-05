@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Subscriptions · Shared Costs{% endblock %}
+{% block content %}
+<h1>Subscription groups</h1>
+{% if groups %}
+<ul>{% for g in groups %}<li><a href="/s/{{ g.id }}">{{ g.name }}</a></li>{% endfor %}</ul>
+{% else %}<p>No subscription groups yet.</p>{% endif %}
+<article>
+  <header><strong>New subscription group</strong></header>
+  {% if error %}<p><mark>{{ error }}</mark></p>{% endif %}
+  <form method="post" action="/s/">
+    <label>Name <input name="name" required placeholder="Family plans"></label>
+    <label>Owner first, then members, comma separated <input name="members" required placeholder="Marco, Ali, Sara, Luca"></label>
+    <button type="submit">Create</button>
+  </form>
+</article>
+{% endblock %}

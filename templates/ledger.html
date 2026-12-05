@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Ledger · Shared Costs{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Audit ledger</h1>
+  <p>Append-only and hash-chained: every row's hash covers the one before it.</p>
+</hgroup>
+{% if not available %}
+<article><mark>The ledger module isn't available yet.</mark></article>
+{% else %}
+<div role="group">
+  <form method="post" action="/ledger/verify" style="margin:0"><button type="submit">Verify chain</button></form>
+  <form method="post" action="/ledger/tamper" style="margin:0"><button type="submit" class="secondary outline">Tamper with a row (demo)</button></form>
+</div>
+{% if verified == 'ok' %}<article style="background:#2e7d32;color:#fff"><strong>✓ Chain intact</strong> · {{ rows|length }} rows</article>
+{% elif verified == 'bad' %}<article style="background:#c62828;color:#fff"><strong>✗ Tampered at row {{ bad }}</strong></article>{% endif %}
+{% if tampered %}<p><small>Row {{ tampered }} was edited directly in the database. Now press Verify.</small></p>{% endif %}
+
+<table>
+  <thead><tr><th>#</th><th>Time</th><th>Type</th><th>Details</th><th>Stripe</th><th>Hash</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr {% if bad == r.id %}style="background:#ffebee"{% endif %}>
+      <td>{{ r.id }}</td>
+      <td><small>{{ r.created_at }}</small></td>
+      <td><code>{{ r.entry_type }}</code></td>
+      <td><small>{{ r.summary }}</small></td>
+      <td>{% if r.stripe_id %}<a href="{{ stripe_search }}{{ r.stripe_id }}" target="_blank" rel="noopener"><small>{{ r.stripe_id }}</small></a>{% endif %}</td>
+      <td><small><code>{{ r.hash[:10] }}</code></small></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No entries yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -162,7 +162,11 @@ def guest_items_context(bill: dict, member: dict) -> dict:
 
 @app.get("/")
 def dashboard(request: Request):
-    return templates.TemplateResponse(request, "dashboard.html", {})
+    bill = db.query_one(
+        "SELECT b.id, g.name FROM bills b JOIN groups g ON g.id = b.group_id ORDER BY b.id LIMIT 1")
+    home = db.query_one("SELECT id, name FROM groups WHERE type = 'home' ORDER BY id LIMIT 1")
+    subs = db.query_one("SELECT id, name FROM groups WHERE type = 'subscription' ORDER BY id LIMIT 1")
+    return templates.TemplateResponse(request, "dashboard.html", {"bill": bill, "home": home, "subs": subs})
 
 
 # ---------------------------------------------------------------- Table: host
@@ -246,23 +250,15 @@ def table_leftovers(bill_id: int):
 @app.post("/t/{bill_id}/close")
 def table_close(request: Request, bill_id: int):
     bill = get_bill(bill_id)
-    captured, err = money_call(request, "capture_remainder", bill_id)
+    # money.capture_remainder closes the bill and writes the bill_closed / iou ledger rows itself.
+    result, err = money_call(request, "capture_remainder", bill_id)
     if err:
         return err
-    db.execute("UPDATE bills SET status = 'closed' WHERE id = ?", (bill_id,))
-    ledger_append("bill_closed", {"bill_id": bill_id, "captured_cents": captured})
     host = db.query_one("SELECT * FROM members WHERE id = ?", (bill["host_member_id"],))
     names = {m["id"]: m["name"] for m in db.query("SELECT id, name FROM members WHERE group_id = ?", (bill["group_id"],))}
-    paid = {r["member_id"] for r in db.query(
-        "SELECT member_id FROM payments WHERE bill_id = ? AND kind = 'share' AND status IN ('paid', 'captured')",
-        (bill_id,))}
-    ious = [
-        {"name": names.get(m, f"#{m}"), "cents": c}
-        for m, c in splits.split_bill(bill_id).items()
-        if m not in paid and m != bill["host_member_id"] and c > 0
-    ]
-    return templates.TemplateResponse(request, "table_closed.html",
-                                      {"bill": bill, "host": host, "captured": captured, "ious": ious})
+    ious = [{"name": names.get(i["debtor"], f"#{i['debtor']}"), "cents": i["amount_cents"]} for i in result.get("ious", [])]
+    return templates.TemplateResponse(request, "table_closed.html", {
+        "bill": get_bill(bill_id), "host": host, "captured": result.get("captured_cents", 0), "ious": ious})
 
 
 @app.get("/t/{bill_id}/progress", response_class=HTMLResponse)
@@ -447,9 +443,8 @@ def home_buy(request: Request, group_id: int, m: int, description: str = Form(..
         amount_cents = parse_eur(amount)
     except ValueError as exc:
         return RedirectResponse(home_url(group_id, m, error=str(exc)), status_code=303)
-    # The expense starts self-reported; the webhook marks it verified once Checkout completes.
-    expense_id = expenses.propose(group_id, m, description.strip(), amount_cents, category="house")
-    url, err = money_call(request, "create_house_purchase_checkout", expense_id)
+    # money inserts the verified expense row; the webhook stores the PaymentIntent once Checkout completes.
+    url, err = money_call(request, "create_house_purchase_checkout", group_id, m, description.strip(), amount_cents)
     return err or RedirectResponse(url, status_code=303)
 
 
@@ -471,3 +466,164 @@ def home_fast_forward(group_id: int, m: int):
     get_group(group_id, "home")
     expenses.fast_forward_48h(group_id)
     return RedirectResponse(home_url(group_id, m), status_code=303)
+
+
+# ---------------------------------------------------------------- Subscriptions
+
+def subs_url(group_id: int, **extra) -> str:
+    params = urlencode({k: v for k, v in extra.items() if v is not None})
+    return f"/s/{group_id}" + (f"?{params}" if params else "")
+
+
+def services_context(group_id: int) -> dict:
+    members = db.query("SELECT * FROM members WHERE group_id = ? AND status = 'active' ORDER BY id", (group_id,))
+    services = db.query("SELECT * FROM services WHERE group_id = ? ORDER BY id", (group_id,))
+    subs = db.query(
+        "SELECT ms.* FROM member_subscriptions ms JOIN services s ON s.id = ms.service_id WHERE s.group_id = ?",
+        (group_id,))
+    for svc in services:
+        rows = []
+        for mem in members:
+            if mem["id"] == svc["owner_member_id"]:
+                continue
+            sub = next((x for x in subs if x["service_id"] == svc["id"] and x["member_id"] == mem["id"]), None)
+            rows.append({"member": mem, "sub": sub})
+        svc["rows"] = rows
+        svc["owner"] = next((mm["name"] for mm in members if mm["id"] == svc["owner_member_id"]), "?")
+    return {"members": members, "services": services, "group_id": group_id}
+
+
+@app.get("/s/")
+def subs_index(request: Request):
+    groups = db.query("SELECT * FROM groups WHERE type = 'subscription' ORDER BY id")
+    return templates.TemplateResponse(request, "subs_index.html", {"groups": groups, "error": None})
+
+
+@app.post("/s/")
+def subs_create(request: Request, name: str = Form(...), members: str = Form(...)):
+    names = [n.strip() for n in members.split(",") if n.strip()]
+    if len(names) < 2:
+        groups = db.query("SELECT * FROM groups WHERE type = 'subscription' ORDER BY id")
+        return templates.TemplateResponse(request, "subs_index.html",
+                                          {"groups": groups, "error": "Add the owner plus at least one member."},
+                                          status_code=400)
+    group_id = db.execute("INSERT INTO groups (name, type) VALUES (?, 'subscription')", (name.strip(),))
+    for i, n in enumerate(names):
+        db.execute("INSERT INTO members (group_id, name, role) VALUES (?, ?, ?)",
+                   (group_id, n, "owner" if i == 0 else "member"))
+    ledger_append("group_created", {"group_id": group_id, "type": "subscription", "members": names})
+    return RedirectResponse(f"/s/{group_id}", status_code=303)
+
+
+@app.get("/s/{group_id}")
+def subs_page(request: Request, group_id: int, error: str | None = None, joined: str | None = None):
+    group = get_group(group_id, "subscription")
+    owner = db.query_one(
+        "SELECT * FROM members WHERE group_id = ? AND role = 'owner' ORDER BY id LIMIT 1", (group_id,))
+    return templates.TemplateResponse(request, "subs.html", {
+        "group": group, "owner": owner, "error": error, "joined": joined, **services_context(group_id)})
+
+
+@app.get("/s/{group_id}/services", response_class=HTMLResponse)
+def subs_services_partial(request: Request, group_id: int):
+    get_group(group_id, "subscription")
+    return templates.TemplateResponse(request, "partials/services.html", services_context(group_id))
+
+
+@app.post("/s/{group_id}/service")
+def subs_add_service(request: Request, group_id: int, name: str = Form(...), total: str = Form(...),
+                     seats: int = Form(...), renews_day: int = Form(...)):
+    get_group(group_id, "subscription")
+    owner = db.query_one(
+        "SELECT * FROM members WHERE group_id = ? AND role = 'owner' ORDER BY id LIMIT 1", (group_id,))
+    try:
+        total_cents = parse_eur(total)
+        if seats < 2:
+            raise ValueError("A shared plan needs at least 2 seats.")
+        if not 1 <= renews_day <= 28:
+            raise ValueError("Renewal day must be between 1 and 28.")
+        if owner is None:
+            raise ValueError("This group has no owner.")
+    except ValueError as exc:
+        return RedirectResponse(subs_url(group_id, error=str(exc)), status_code=303)
+    _, err = money_call(request, "create_service", group_id, owner["id"], name.strip(), total_cents, seats, renews_day)
+    return err or RedirectResponse(subs_url(group_id), status_code=303)
+
+
+@app.post("/s/{group_id}/join/{service_id}")
+def subs_join(request: Request, group_id: int, service_id: int, m: int):
+    url, err = money_call(request, "subscribe", m, service_id)
+    return err or RedirectResponse(url, status_code=303)
+
+
+@app.post("/s/{group_id}/leave/{service_id}")
+def subs_leave(request: Request, group_id: int, service_id: int, m: int):
+    _, err = money_call(request, "cancel", m, service_id)
+    return err or RedirectResponse(subs_url(group_id), status_code=303)
+
+
+@app.get("/s/{group_id}/portal")
+def subs_portal(request: Request, group_id: int, m: int):
+    url, err = money_call(request, "portal_url", m)
+    return err or RedirectResponse(url, status_code=303)
+
+
+@app.post("/s/{group_id}/price/{service_id}")
+def subs_change_price(request: Request, group_id: int, service_id: int, total: str = Form(...)):
+    try:
+        total_cents = parse_eur(total)
+    except ValueError as exc:
+        return RedirectResponse(subs_url(group_id, error=str(exc)), status_code=303)
+    _, err = money_call(request, "change_price", service_id, total_cents)
+    return err or RedirectResponse(subs_url(group_id), status_code=303)
+
+
+@app.post("/s/{group_id}/advance")
+def subs_advance(request: Request, group_id: int):
+    _, err = money_call(request, "advance_clock", 31)
+    return err or RedirectResponse(subs_url(group_id), status_code=303)
+
+
+# ---------------------------------------------------------------- Ledger
+
+STRIPE_SEARCH = "https://dashboard.stripe.com/test/search?query="
+
+
+def ledger_module():
+    try:
+        from app import ledger
+        return ledger
+    except ImportError:
+        return None
+
+
+@app.get("/ledger")
+def ledger_page(request: Request, verified: str | None = None, bad: int | None = None, tampered: int | None = None):
+    lg = ledger_module()
+    rows = lg.entries() if lg else []
+    for r in rows:
+        payload = r.get("payload") or {}
+        r["summary"] = ", ".join(f"{k}={v}" for k, v in payload.items() if not isinstance(v, (list, dict)))[:160]
+    return templates.TemplateResponse(request, "ledger.html", {
+        "rows": rows, "available": lg is not None, "verified": verified, "bad": bad, "tampered": tampered,
+        "stripe_search": STRIPE_SEARCH})
+
+
+@app.post("/ledger/verify")
+def ledger_verify():
+    lg = ledger_module()
+    if lg is None:
+        return RedirectResponse("/ledger", status_code=303)
+    ok, bad_id = lg.verify()
+    return RedirectResponse("/ledger?verified=ok" if ok else f"/ledger?verified=bad&bad={bad_id}", status_code=303)
+
+
+@app.post("/ledger/tamper")
+def ledger_tamper():
+    lg = ledger_module()
+    ids = [r["id"] for r in db.query("SELECT id FROM ledger ORDER BY id")]
+    if lg is None or not ids:
+        return RedirectResponse("/ledger", status_code=303)
+    row_id = ids[len(ids) // 2]
+    lg.tamper(row_id)
+    return RedirectResponse(f"/ledger?tampered={row_id}", status_code=303)
