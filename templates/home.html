@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} · Home{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>{{ group.name }}</h1>
+  <p>Shared home expenses</p>
+</hgroup>
+
+<nav>
+  <ul><li>Acting as:</li></ul>
+  <ul>
+    {% for mem in members %}
+    <li>{% if mem.id == m %}<strong>{{ mem.name }}</strong>{% else %}<a href="/h/{{ group.id }}?m={{ mem.id }}">{{ mem.name }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</nav>
+
+{% if error %}<article><mark>{{ error }}</mark></article>{% endif %}
+
+<div class="grid">
+  <article>
+    <header><strong>Add expense</strong> <small>(paid by {{ me }})</small></header>
+    <form method="post" action="/h/{{ group.id }}/expense?m={{ m }}" enctype="multipart/form-data">
+      <input name="description" placeholder="Description (optional with a receipt)">
+      <input name="amount" inputmode="decimal" placeholder="Amount, e.g. 42.80 (optional with a receipt)">
+      <div class="grid">
+        <input name="category" placeholder="Category" value="general">
+        <select name="split_rule">
+          <option value="equal">Split equally</option>
+          <option value="weights">By weights</option>
+          <option value="subset">Only members who use it</option>
+        </select>
+      </div>
+      <label>Receipt photo <input type="file" name="receipt" accept="image/*" capture="environment"></label>
+      <button type="submit">Propose expense</button>
+    </form>
+  </article>
+  <article>
+    <header><strong>Buy for the house</strong> <small>(Verified via Stripe)</small></header>
+    <form method="post" action="/h/{{ group.id }}/buy?m={{ m }}">
+      <input name="description" required placeholder="Dish soap, toilet paper…">
+      <input name="amount" required inputmode="decimal" placeholder="Amount, e.g. 18.40">
+      <button type="submit">Pay with card</button>
+    </form>
+  </article>
+</div>
+
+<h2>Expenses</h2>
+<form method="post" action="/h/{{ group.id }}/fastforward?m={{ m }}">
+  <button type="submit" class="secondary outline">⏩ Fast-forward 48 h (demo)</button>
+</form>
+{% for e in feed %}
+<article>
+  <header>
+    <strong>{{ e.description }}</strong> · {{ e.amount_cents|eur }} · paid by {{ e.payer }}
+    {% if e.source == 'verified' %}
+      <mark style="background:#2e7d32;color:#fff">Verified</mark>
+    {% else %}
+      <mark style="background:#9e9e9e;color:#fff">Self-reported</mark>
+    {% endif %}
+    <small>· {{ e.category }} · {{ e.split_rule }}</small>
+  </header>
+  <p>Status: <strong>{{ e.status }}</strong>
+    {% if e.votes %}<small>· {% for v in e.votes %}{{ v.name }}: {{ v.vote }}{% if not loop.last %}, {% endif %}{% endfor %}</small>{% endif %}
+    {% if e.receipt_hash %}<br><small>Receipt sha256 {{ e.receipt_hash[:12] }}…</small>{% endif %}
+  </p>
+  {% if e.status in ('proposed', 'disputed') %}
+    {% if e.paid_by_member_id != m %}
+    <div role="group">
+      <form method="post" action="/h/{{ group.id }}/vote/{{ e.id }}?m={{ m }}" style="margin:0">
+        <input type="hidden" name="vote" value="agree">
+        <button type="submit" {% if e.my_vote == 'agree' %}disabled{% endif %}>Agree</button>
+      </form>
+      <form method="post" action="/h/{{ group.id }}/vote/{{ e.id }}?m={{ m }}" style="margin:0">
+        <input type="hidden" name="vote" value="dispute">
+        <button type="submit" class="secondary" {% if e.my_vote == 'dispute' %}disabled{% endif %}>Dispute</button>
+      </form>
+    </div>
+    {% elif e.status == 'disputed' %}
+      <form method="post" action="/h/{{ group.id }}/resolve/{{ e.id }}?m={{ m }}"><button type="submit" class="contrast">Mark resolved</button></form>
+    {% endif %}
+  {% endif %}
+</article>
+{% else %}
+<p>No expenses yet.</p>
+{% endfor %}
+
+<h2>Balances</h2>
+<table>
+  <thead><tr><th>Member</th><th>Balance</th></tr></thead>
+  <tbody>
+  {% for b in balances %}
+    <tr><td>{{ b.name }}</td><td>{% if b.cents > 0 %}is owed {{ b.cents|eur }}{% elif b.cents < 0 %}owes {{ (-b.cents)|eur }}{% else %}settled{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if plan %}
+<p>Settle-up plan ({{ plan|length }} transfer{{ '' if plan|length == 1 else 's' }}):</p>
+<ul>{% for p in plan %}<li>{{ p.from }} pays {{ p.to }} {{ p.cents|eur }}</li>{% endfor %}</ul>
+<form method="post" action="/h/{{ group.id }}/settle?m={{ m }}"><button type="submit">Settle up</button></form>
+{% endif %}
+
+<div hx-get="/h/{{ group.id }}/settlement" hx-trigger="every 2s" hx-swap="innerHTML">
+  {% include "partials/settlement.html" %}
+</div>
+{% endblock %}

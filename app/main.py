@@ -4,13 +4,14 @@ import re
 from contextlib import asynccontextmanager
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from urllib.parse import urlencode
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app import db, qr, receipts, splits
+from app import db, expenses, qr, receipts, splits
 
 load_dotenv()
 log = logging.getLogger(__name__)
@@ -65,6 +66,18 @@ def money_call(request: Request, fn_name: str, *args, **kwargs):
 
 
 ITEM_LINE = re.compile(r"^(?P<name>.+?)\s*[,;]\s*(?:EUR|€)?\s*(?P<price>\d+(?:[.,]\d{1,2})?)\s*(?:EUR|€)?$", re.I)
+
+
+def parse_eur(text: str) -> int:
+    """'12.50', '12,50', '€12' -> 1250 cents."""
+    cleaned = (text or "").strip().replace("€", "").replace("EUR", "").replace(",", ".").strip()
+    try:
+        cents = int((Decimal(cleaned) * 100).quantize(Decimal(1)))
+    except InvalidOperation:
+        raise ValueError(f"Can't read amount {text!r}. Use e.g. 12.50.")
+    if cents <= 0:
+        raise ValueError("Amount must be more than 0.")
+    return cents
 
 
 def parse_items_text(text: str) -> list[dict]:
@@ -303,3 +316,158 @@ def table_pay(request: Request, bill_id: int, m: int):
         raise HTTPException(404, "Unknown member")
     url, err = money_call(request, "create_share_checkout", bill_id, m)
     return err or RedirectResponse(url, status_code=303)
+
+
+# ---------------------------------------------------------------- Home
+
+def get_group(group_id: int, type_: str) -> dict:
+    group = db.query_one("SELECT * FROM groups WHERE id = ? AND type = ?", (group_id, type_))
+    if group is None:
+        raise HTTPException(404, "Group not found")
+    return group
+
+
+def home_url(group_id: int, m: int | None, **extra) -> str:
+    params = urlencode({k: v for k, v in {"m": m, **extra}.items() if v is not None})
+    return f"/h/{group_id}" + (f"?{params}" if params else "")
+
+
+def settlement_context(group_id: int, settlement_id: int | None = None) -> dict:
+    if settlement_id is None:
+        s = db.query_one("SELECT * FROM settlements WHERE group_id = ? ORDER BY id DESC LIMIT 1", (group_id,))
+    else:
+        s = db.query_one("SELECT * FROM settlements WHERE id = ? AND group_id = ?", (settlement_id, group_id))
+    if s is None:
+        return {"settlement": None, "lines": []}
+    lines = db.query(
+        "SELECT l.*, f.name AS from_name, t.name AS to_name FROM settlement_lines l "
+        "JOIN members f ON f.id = l.from_member_id JOIN members t ON t.id = l.to_member_id "
+        "WHERE l.settlement_id = ? ORDER BY l.id", (s["id"],))
+    return {"settlement": s, "lines": lines}
+
+
+@app.get("/h/")
+def home_index(request: Request):
+    groups = db.query("SELECT * FROM groups WHERE type = 'home' ORDER BY id")
+    return templates.TemplateResponse(request, "home_index.html", {"groups": groups, "error": None})
+
+
+@app.post("/h/")
+def home_create(request: Request, name: str = Form(...), members: str = Form(...)):
+    names = [n.strip() for n in members.split(",") if n.strip()]
+    if len(names) < 2:
+        groups = db.query("SELECT * FROM groups WHERE type = 'home' ORDER BY id")
+        return templates.TemplateResponse(request, "home_index.html",
+                                          {"groups": groups, "error": "Add at least two flatmates."}, status_code=400)
+    group_id = db.execute("INSERT INTO groups (name, type) VALUES (?, 'home')", (name.strip(),))
+    for i, n in enumerate(names):
+        db.execute("INSERT INTO members (group_id, name, role) VALUES (?, ?, ?)",
+                   (group_id, n, "owner" if i == 0 else "member"))
+    ledger_append("group_created", {"group_id": group_id, "type": "home", "members": names})
+    return RedirectResponse(f"/h/{group_id}", status_code=303)
+
+
+@app.get("/h/{group_id}")
+def home_page(request: Request, group_id: int, m: int | None = None, error: str | None = None):
+    group = get_group(group_id, "home")
+    members = db.query("SELECT * FROM members WHERE group_id = ? AND status = 'active' ORDER BY id", (group_id,))
+    if not members:
+        raise HTTPException(404, "Group has no members")
+    names = {mm["id"]: mm["name"] for mm in members}
+    if m not in names:
+        return RedirectResponse(home_url(group_id, members[0]["id"]), status_code=303)
+    expenses.auto_agree()  # the real 48 h rule; the demo button just moves the clock
+
+    feed = db.query("SELECT * FROM expenses WHERE group_id = ? ORDER BY id DESC", (group_id,))
+    votes = db.query(
+        "SELECT v.* FROM expense_votes v JOIN expenses e ON e.id = v.expense_id WHERE e.group_id = ?", (group_id,))
+    for e in feed:
+        e["payer"] = names.get(e["paid_by_member_id"], "?")
+        e["votes"] = [{"name": names.get(v["member_id"], "?"), "vote": v["vote"]} for v in votes if v["expense_id"] == e["id"]]
+        e["my_vote"] = next((v["vote"] for v in votes if v["expense_id"] == e["id"] and v["member_id"] == m), None)
+
+    bal = splits.balances(group_id)
+    ctx = {
+        "group": group, "members": members, "m": m, "me": names[m], "feed": feed, "error": error,
+        "balances": [{"name": names.get(mid, "?"), "cents": c} for mid, c in bal.items()],
+        "plan": [{"from": names.get(f, "?"), "to": names.get(t, "?"), "cents": c} for f, t, c in splits.net_balances(group_id)],
+        **settlement_context(group_id),
+    }
+    return templates.TemplateResponse(request, "home.html", ctx)
+
+
+@app.post("/h/{group_id}/expense")
+async def home_add_expense(
+    request: Request, group_id: int, m: int,
+    description: str = Form(""), amount: str = Form(""), category: str = Form("general"),
+    split_rule: str = Form("equal"), receipt: UploadFile | None = File(None),
+):
+    get_group(group_id, "home")
+    try:
+        image = await receipt.read() if receipt and receipt.filename else b""
+        receipt_path = receipt_hash = None
+        if image:
+            items = receipts.parse_receipt(image, receipt.content_type or "image/jpeg")
+            receipt_path, receipt_hash = expenses.save_receipt(image, Path(receipt.filename).suffix or ".jpg")
+            amount_cents = parse_eur(amount) if amount.strip() else sum(i["price_cents"] for i in items)
+            description = description.strip() or f"Receipt: {', '.join(i['name'] for i in items[:3])}" + ("…" if len(items) > 3 else "")
+        else:
+            amount_cents = parse_eur(amount)
+        if not description.strip():
+            raise ValueError("Add a description.")
+        expenses.propose(group_id, m, description.strip(), amount_cents, category.strip().lower() or "general",
+                         split_rule, receipt_path=receipt_path, receipt_hash=receipt_hash)
+    except ValueError as exc:
+        return RedirectResponse(home_url(group_id, m, error=str(exc)), status_code=303)
+    return RedirectResponse(home_url(group_id, m), status_code=303)
+
+
+@app.post("/h/{group_id}/vote/{expense_id}")
+def home_vote(group_id: int, expense_id: int, m: int, vote: str = Form(...)):
+    try:
+        expenses.vote(expense_id, m, vote)
+    except ValueError as exc:
+        return RedirectResponse(home_url(group_id, m, error=str(exc)), status_code=303)
+    return RedirectResponse(home_url(group_id, m), status_code=303)
+
+
+@app.post("/h/{group_id}/resolve/{expense_id}")
+def home_resolve(group_id: int, expense_id: int, m: int):
+    try:
+        expenses.resolve(expense_id)
+    except ValueError as exc:
+        return RedirectResponse(home_url(group_id, m, error=str(exc)), status_code=303)
+    return RedirectResponse(home_url(group_id, m), status_code=303)
+
+
+@app.post("/h/{group_id}/buy")
+def home_buy(request: Request, group_id: int, m: int, description: str = Form(...), amount: str = Form(...)):
+    get_group(group_id, "home")
+    try:
+        amount_cents = parse_eur(amount)
+    except ValueError as exc:
+        return RedirectResponse(home_url(group_id, m, error=str(exc)), status_code=303)
+    # The expense starts self-reported; the webhook marks it verified once Checkout completes.
+    expense_id = expenses.propose(group_id, m, description.strip(), amount_cents, category="house")
+    url, err = money_call(request, "create_house_purchase_checkout", expense_id)
+    return err or RedirectResponse(url, status_code=303)
+
+
+@app.post("/h/{group_id}/settle")
+def home_settle(request: Request, group_id: int, m: int):
+    get_group(group_id, "home")
+    settlement_id, err = money_call(request, "settle", group_id)
+    return err or RedirectResponse(home_url(group_id, m), status_code=303)
+
+
+@app.get("/h/{group_id}/settlement", response_class=HTMLResponse)
+def home_settlement_partial(request: Request, group_id: int):
+    get_group(group_id, "home")
+    return templates.TemplateResponse(request, "partials/settlement.html", settlement_context(group_id))
+
+
+@app.post("/h/{group_id}/fastforward")
+def home_fast_forward(group_id: int, m: int):
+    get_group(group_id, "home")
+    expenses.fast_forward_48h(group_id)
+    return RedirectResponse(home_url(group_id, m), status_code=303)

@@ -70,3 +70,72 @@ def test_unclaimed_items_and_leftover_split():
     shares = splits.split_bill(bid)
     assert sum(shares.values()) == splits.bill_total(bid) == 4250
     assert shares == {a: 1950, b: 2300}  # C never claimed anything, so not included
+
+
+# ---------------------------------------------------------------- Home
+
+def make_home(names):
+    gid = db.execute("INSERT INTO groups (name, type) VALUES ('Flat', 'home')")
+    return gid, [db.execute("INSERT INTO members (group_id, name) VALUES (?, ?)", (gid, n)) for n in names]
+
+
+def add_expense(gid, paid_by, cents, status="agreed", category="general", split_rule="equal"):
+    return db.execute(
+        "INSERT INTO expenses (group_id, paid_by_member_id, description, amount_cents, category, split_rule, status) "
+        "VALUES (?, ?, 'x', ?, ?, ?, ?)", (gid, paid_by, cents, category, split_rule, status))
+
+
+def apply_lines(bal, lines):
+    bal = dict(bal)
+    for f, t, c in lines:
+        bal[f] += c
+        bal[t] -= c
+    return bal
+
+
+def test_classic_two_payers_three_members():
+    gid, (a, b, c) = make_home(["A", "B", "C"])
+    add_expense(gid, a, 9000)
+    add_expense(gid, b, 3000)
+
+    bal = splits.balances(gid)
+    assert bal == {a: 5000, b: -1000, c: -4000}
+    lines = splits.net_balances(gid)
+    assert lines == [(c, a, 4000), (b, a, 1000)]
+    assert all(v == 0 for v in apply_lines(bal, lines).values())
+
+
+def test_only_agreed_and_resolved_expenses_count():
+    gid, (a, b, c) = make_home(["A", "B", "C"])
+    add_expense(gid, a, 3000, status="agreed")
+    add_expense(gid, b, 3000, status="resolved")
+    for status in ("proposed", "disputed", "settled"):
+        add_expense(gid, c, 99999, status=status)
+    assert splits.balances(gid) == {a: 1000, b: 1000, c: -2000}
+
+
+def test_weights_and_subset():
+    gid, (a, b, c) = make_home(["A", "B", "C"])
+    for m, w in ((a, 20), (b, 12), (c, 8)):  # rent by room m2
+        db.execute("INSERT INTO split_weights VALUES (?, 'rent', ?, ?)", (gid, m, w))
+    db.execute("INSERT INTO split_weights VALUES (?, 'netflix', ?, 1)", (gid, a))
+    db.execute("INSERT INTO split_weights VALUES (?, 'netflix', ?, 1)", (gid, c))
+    rent = add_expense(gid, a, 100000, category="rent", split_rule="weights")
+    tv = add_expense(gid, a, 1599, category="netflix", split_rule="subset")
+    assert splits.split_expense(rent) == {a: 50000, b: 30000, c: 20000}
+    assert splits.split_expense(tv) == {a: 800, c: 799}
+
+
+def test_net_balances_random_groups_settle_to_zero():
+    import random
+    rng = random.Random(7)
+    for _ in range(30):
+        gid, ids = make_home([f"M{i}" for i in range(rng.randint(2, 7))])
+        for _ in range(rng.randint(1, 10)):
+            add_expense(gid, rng.choice(ids), rng.randint(1, 50000))
+        bal = splits.balances(gid)
+        assert sum(bal.values()) == 0
+        lines = splits.net_balances(gid)
+        assert len(lines) <= len(ids) - 1
+        assert all(c > 0 for _, _, c in lines)
+        assert all(v == 0 for v in apply_lines(bal, lines).values())

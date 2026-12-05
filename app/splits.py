@@ -103,3 +103,64 @@ def split_leftovers_evenly(bill_id) -> None:
     for item in unclaimed_items(bill_id):
         for m in claimers:
             db.execute("INSERT OR IGNORE INTO claims (item_id, member_id) VALUES (?, ?)", (item["id"], m))
+
+
+# ---------------------------------------------------------------- Home
+
+def _active_members(group_id) -> list[int]:
+    return [m["id"] for m in db.query(
+        "SELECT id FROM members WHERE group_id = ? AND status = 'active' ORDER BY id", (group_id,))]
+
+
+def split_expense(expense_id) -> dict[int, int]:
+    """member_id -> cents owed for one expense. Sum == amount_cents.
+    equal: all active group members; weights: split_weights for (group, category);
+    subset: equal among members that have a split_weights row for the category.
+    weights/subset fall back to equal when the category has no weights."""
+    exp = db.query_one("SELECT * FROM expenses WHERE id = ?", (expense_id,))
+    if exp is None:
+        raise ValueError(f"expense {expense_id} not found")
+    rows = db.query(
+        "SELECT member_id, weight FROM split_weights WHERE group_id = ? AND category = ? ORDER BY member_id",
+        (exp["group_id"], exp["category"]),
+    )
+    if exp["split_rule"] == "weights" and rows:
+        weights = {r["member_id"]: r["weight"] for r in rows if r["weight"] > 0}
+    elif exp["split_rule"] == "subset" and rows:
+        weights = {r["member_id"]: 1 for r in rows}
+    else:
+        weights = {m: 1 for m in _active_members(exp["group_id"])}
+    return largest_remainder(weights, exp["amount_cents"])
+
+
+def balances(group_id) -> dict[int, int]:
+    """Over agreed/resolved (not yet settled) expenses: payer +amount, each member -their split.
+    Positive = is owed money, negative = owes. Sum == 0."""
+    bal = {m: 0 for m in _active_members(group_id)}
+    for exp in db.query(
+        "SELECT id, paid_by_member_id, amount_cents FROM expenses "
+        "WHERE group_id = ? AND status IN ('agreed', 'resolved')", (group_id,)
+    ):
+        bal[exp["paid_by_member_id"]] = bal.get(exp["paid_by_member_id"], 0) + exp["amount_cents"]
+        for m, cents in split_expense(exp["id"]).items():
+            bal[m] = bal.get(m, 0) - cents
+    return bal
+
+
+def net_balances(group_id) -> list[tuple[int, int, int]]:
+    """Greedy netting: repeatedly match the largest debtor with the largest creditor.
+    Returns (from_member, to_member, cents), at most n-1 lines."""
+    bal = {m: c for m, c in balances(group_id).items() if c != 0}
+    lines = []
+    while bal:
+        debtor = min(bal, key=lambda m: (bal[m], m))
+        creditor = max(bal, key=lambda m: (bal[m], -m))
+        if bal[debtor] >= 0 or bal[creditor] <= 0:
+            break
+        amount = min(-bal[debtor], bal[creditor])
+        lines.append((debtor, creditor, amount))
+        for m, delta in ((debtor, amount), (creditor, -amount)):
+            bal[m] += delta
+            if bal[m] == 0:
+                del bal[m]
+    return lines

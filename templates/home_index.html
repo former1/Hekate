@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Home · Shared Costs{% endblock %}
+{% block content %}
+<h1>Home groups</h1>
+{% if groups %}
+<ul>{% for g in groups %}<li><a href="/h/{{ g.id }}">{{ g.name }}</a></li>{% endfor %}</ul>
+{% else %}<p>No home groups yet.</p>{% endif %}
+<article>
+  <header><strong>New home group</strong></header>
+  {% if error %}<p><mark>{{ error }}</mark></p>{% endif %}
+  <form method="post" action="/h/">
+    <label>Name <input name="name" required placeholder="Via Roma 12"></label>
+    <label>Flatmates, comma separated <input name="members" required placeholder="Omer, Ali, Sara"></label>
+    <button type="submit">Create</button>
+  </form>
+</article>
+{% endblock %}
