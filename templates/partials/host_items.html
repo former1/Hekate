@@ -1,12 +1,14 @@
+<div class="table-wrap">
 <table>
-  <thead><tr><th>Item</th><th>Price</th><th>Who had it</th></tr></thead>
+  <thead><tr><th>Item</th><th>Who had it</th><th class="num">Price</th></tr></thead>
   <tbody>
   {% for item in items %}
     <tr>
       <td>{{ item.name }}</td>
-      <td>{{ item.price_cents|eur }}</td>
-      <td>{% if item.claimers %}{{ item.claimers|map(attribute='name')|join(', ') }}{% else %}<span class="tag bad">nobody yet</span>{% endif %}</td>
+      <td>{% if item.claimers %}{{ item.claimers|map(attribute='name')|join(', ') }}{% else %}<span class="tag warn">nobody yet</span>{% endif %}</td>
+      <td class="num">{{ item.price_cents|eur }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>

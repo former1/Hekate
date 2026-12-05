@@ -1,34 +1,56 @@
 {% for svc in services %}
-<h2>{{ svc.name }}</h2>
-<p class="sub">{{ svc.total_cents|eur }} a month · {{ svc.seats }} seats · {{ svc.share_cents|eur }} each · renews on day {{ svc.renews_day }} · paid by {{ svc.owner }}</p>
-<table>
-  <thead><tr><th>Member</th><th>Status</th><th>Last paid</th><th></th></tr></thead>
-  <tbody>
+{% set active = svc.rows|selectattr('sub')|selectattr('sub.status', 'equalto', 'active')|list|length %}
+<div class="card svc">
+  <div class="svc-head">
+    <div class="mode-icon" aria-hidden="true">📺</div>
+    <div class="grow">
+      <h3 style="margin:0">{{ svc.name }}</h3>
+      <div class="muted"><small>Paid by {{ svc.owner }} · renews on day {{ svc.renews_day }}</small></div>
+    </div>
+    <div style="text-align:right">
+      <div class="money" style="font-weight:800; font-size:1.25rem">{{ svc.share_cents|eur }}</div>
+      <div class="muted"><small>each / month</small></div>
+    </div>
+  </div>
+  <div class="svc-meter">
+    <div class="muted"><small>{{ active }} of {{ svc.rows|length }} members paying · total {{ svc.total_cents|eur }} for {{ svc.seats }} seats</small></div>
+    <progress value="{{ active }}" max="{{ svc.rows|length or 1 }}"></progress>
+  </div>
+  <ul class="list">
   {% for row in svc.rows %}
     {% set st = row.sub.status if row.sub else 'not joined' %}
-    <tr>
-      <td>{{ row.member.name }}</td>
-      <td><span class="tag {{ 'ok' if st == 'active' else 'bad' if st == 'past_due' else '' }}">{{ st }}</span></td>
-      <td>{{ row.sub.last_paid_at if row.sub and row.sub.last_paid_at else '–' }}</td>
-      <td style="white-space:nowrap">
-        {% if not row.sub or st == 'canceled' %}
-          <form method="post" action="/s/{{ group_id }}/join/{{ svc.id }}?m={{ row.member.id }}" class="inline"><button type="submit" style="width:auto; padding:.25rem .8rem">Join</button></form>
-        {% else %}
-          <a href="/s/{{ group_id }}/portal?m={{ row.member.id }}">Update card</a> ·
-          <form method="post" action="/s/{{ group_id }}/leave/{{ svc.id }}?m={{ row.member.id }}" class="inline"><button type="submit" class="secondary outline" style="width:auto; padding:.15rem .6rem; font-size:.85rem">Leave</button></form>
-        {% endif %}
-      </td>
-    </tr>
+    <li style="align-items:center">
+      <span class="avatar sm {{ row.member.name|av }}">{{ row.member.name[:1] }}</span>
+      <span class="grow">
+        <span class="title">{{ row.member.name }}</span>
+        <span class="tag {{ 'ok' if st == 'active' else 'bad' if st == 'past_due' else 'warn' if st == 'pending' else '' }}">{{ 'payment failed' if st == 'past_due' else st }}</span>
+        {% if row.sub and row.sub.last_paid_at %}<div class="meta">Last paid {{ row.sub.last_paid_at[:10] }}</div>{% endif %}
+      </span>
+      {% if not row.sub or st == 'canceled' %}
+        <form method="post" action="/s/{{ group_id }}/join/{{ svc.id }}?m={{ row.member.id }}" style="margin:0"><button type="submit" class="sm">Join</button></form>
+      {% else %}
+        <span style="display:flex; gap:.4rem">
+          <a role="button" class="sm outline" href="/s/{{ group_id }}/portal?m={{ row.member.id }}">{{ 'Fix card' if st == 'past_due' else 'Card' }}</a>
+          <form method="post" action="/s/{{ group_id }}/leave/{{ svc.id }}?m={{ row.member.id }}" style="margin:0"><button type="submit" class="sm ghost">Leave</button></form>
+        </span>
+      {% endif %}
+    </li>
   {% endfor %}
-  </tbody>
-</table>
-<details>
-  <summary><small>Change the price</small></summary>
-  <form method="post" action="/s/{{ group_id }}/price/{{ svc.id }}" role="group">
-    <input name="total" inputmode="decimal" placeholder="New monthly total" required>
-    <button type="submit" class="secondary">Change price</button>
-  </form>
-</details>
+  </ul>
+  <details style="margin:1rem 0 0">
+    <summary class="muted"><small>Change the price</small></summary>
+    <form method="post" action="/s/{{ group_id }}/price/{{ svc.id }}" role="group" style="margin:.6rem 0 0">
+      <input name="total" inputmode="decimal" placeholder="New monthly total" required>
+      <button type="submit">Update</button>
+    </form>
+  </details>
+</div>
 {% else %}
-<p>No services yet. Open "Add a service" below.</p>
+<div class="empty">No services yet.<br><small>Add one below: Spotify Family, Netflix, iCloud…</small></div>
 {% endfor %}
+<style>
+  .svc-head { display: flex; align-items: center; gap: .9rem; margin-bottom: 1rem; }
+  .svc-head .grow { flex: 1; min-width: 0; }
+  .svc-meter { margin-bottom: 1rem; }
+  .svc-meter progress { margin: .4rem 0 0; }
+</style>

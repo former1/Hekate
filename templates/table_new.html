@@ -2,28 +2,33 @@
 {% block title %}New bill · Shared Costs{% endblock %}
 {% block crumbs %}<li>Table</li><li>New bill</li>{% endblock %}
 {% block content %}
+<div class="eyebrow">Table</div>
 <h1>New bill</h1>
-<p class="sub">Type the items, or upload a photo of the receipt.</p>
+<p class="sub">Type the items, or snap the receipt and let Claude read it.</p>
 {% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
-<form method="post" action="/t/new" enctype="multipart/form-data">
-  <label>Bill name
-    <input name="bill_name" required placeholder="Friday dinner" value="{{ form.bill_name or '' }}">
-  </label>
-  <label>Your name (you're the host)
-    <input name="host_name" required placeholder="Omer" value="{{ form.host_name or '' }}">
-  </label>
+<form method="post" action="/t/new" enctype="multipart/form-data" class="card">
+  <div class="grid-2">
+    <label>Bill name <input name="bill_name" required placeholder="Friday dinner" value="{{ form.bill_name or '' }}"></label>
+    <label>Your name (host) <input name="host_name" required placeholder="Omer" value="{{ form.host_name or '' }}"></label>
+  </div>
   <label>Tip</label>
-  <div>
+  <div class="seg" role="radiogroup" style="margin-top:.3rem">
     {% for pct in [0, 5, 10] %}
-    <label style="display:inline-block; margin-right:1.25rem"><input type="radio" name="tip_pct" value="{{ pct }}" {% if (form.tip_pct or 0) == pct %}checked{% endif %}> {{ pct }} %</label>
+    <label style="flex:1; margin:0"><input type="radio" name="tip_pct" value="{{ pct }}" {% if (form.tip_pct or 0) == pct %}checked{% endif %} style="display:none"
+      onchange="this.closest('.seg').querySelectorAll('span').forEach(s=>s.removeAttribute('aria-selected'));this.nextElementSibling.setAttribute('aria-selected','true')"><span
+      class="seg-opt" {% if (form.tip_pct or 0) == pct %}aria-selected="true"{% endif %}>{{ pct }} %</span></label>
     {% endfor %}
   </div>
   <label>Items, one per line: name, price
     <textarea name="items_text" rows="6" placeholder="Pizza Margherita, 9.50&#10;Birra Moretti, 5.00">{{ form.items_text or '' }}</textarea>
   </label>
-  <label>Or a receipt photo
+  <label>…or a receipt photo
     <input type="file" name="receipt" accept="image/*" capture="environment">
   </label>
   <button type="submit">Create bill</button>
 </form>
+<style>
+  .seg-opt { display: block; text-align: center; cursor: pointer; padding: .5rem; border-radius: 9px; font-weight: 600; color: var(--muted); }
+  .seg-opt[aria-selected=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(16, 24, 64, .12); }
+</style>
 {% endblock %}

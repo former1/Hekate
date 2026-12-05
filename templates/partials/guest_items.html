@@ -1,21 +1,37 @@
+{% set locked = bill.status == 'closed' or (payment and payment.status in ('paid', 'captured')) %}
 <div id="guest-items">
+  <div class="rows" role="list">
   {% for item in items %}
     {% set mine = member.id in item.claimer_ids %}
-    <button class="{{ '' if mine else 'outline' }}" style="width:100%; text-align:left; margin-bottom:.5rem"
+    {% set others = item.claimers|rejectattr('member_id', 'equalto', member.id)|map(attribute='name')|list %}
+    <button class="row {{ 'mine' if mine }}" role="listitem" aria-pressed="{{ 'true' if mine else 'false' }}"
             hx-post="/t/{{ bill.id }}/claim/{{ item.id }}?m={{ member.id }}" hx-target="#guest-items" hx-swap="outerHTML"
-            {% if bill.status == 'closed' or (payment and payment.status in ('paid', 'captured')) %}disabled{% endif %}>
-      {{ '✓ ' if mine }}{{ item.name }} · {{ item.price_cents|eur }}
-      {% if item.claimers %}<br><small>{{ item.claimers|map(attribute='name')|join(', ') }}</small>{% endif %}
+            {% if locked %}disabled{% endif %}>
+      <span class="check" aria-hidden="true">✓</span>
+      <span class="name">{{ item.name }}</span>
+      <span class="price">{{ item.price_cents|eur }}</span>
+      {% if mine and others %}<span class="who">Shared with {{ others|join(', ') }}</span>
+      {% elif others %}<span class="who">{{ others|join(', ') }}</span>{% endif %}
     </button>
   {% endfor %}
+  </div>
 
-  <h2>Your share: {{ share|eur }}</h2>
-  {% if payment and payment.status in ('paid', 'captured') %}
-    <p><span class="tag ok">paid</span> Thanks!</p>
-  {% elif share > 0 and bill.status != 'closed' %}
-    <form method="post" action="/t/{{ bill.id }}/pay?m={{ member.id }}"><button type="submit">Pay my share</button></form>
-    {% if payment %}<p><small>Last payment: <span class="tag {{ 'bad' if payment.status == 'failed' else '' }}">{{ payment.status }}</span></small></p>{% endif %}
-  {% elif share == 0 and bill.status != 'closed' %}
-    <p><small>Tap an item above to add it to your share.</small></p>
+  <div class="paybar">
+    <div class="stat">
+      <span class="label">Your share{% if bill.tip_pct %} · incl. {{ bill.tip_pct }} % tip{% endif %}</span>
+      <span class="value money">{{ share|eur }}</span>
+    </div>
+    {% if payment and payment.status in ('paid', 'captured') %}
+      <p><span class="tag ok">Paid ✓</span></p>
+    {% elif bill.status == 'closed' %}
+      <p><span class="tag">Bill closed</span></p>
+    {% elif share > 0 %}
+      <form method="post" action="/t/{{ bill.id }}/pay?m={{ member.id }}"><button type="submit">Pay</button></form>
+    {% else %}
+      <p><small>Tap what you had</small></p>
+    {% endif %}
+  </div>
+  {% if payment and payment.status == 'failed' %}
+    <p class="notice bad">Your last payment didn't go through. Tap Pay to try again.</p>
   {% endif %}
 </div>

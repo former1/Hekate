@@ -1,15 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Home · Shared Costs{% endblock %}
+{% block title %}Home groups · Shared Costs{% endblock %}
 {% block crumbs %}<li>Home</li>{% endblock %}
 {% block content %}
+<div class="eyebrow">Home</div>
 <h1>Home groups</h1>
 {% if groups %}
-<ul class="plain">{% for g in groups %}<li><a href="/h/{{ g.id }}">{{ g.name }}</a></li>{% endfor %}</ul>
-{% else %}<p>No home groups yet.</p>{% endif %}
+<div class="modes" style="margin-top:1rem">{% for g in groups %}
+  <a class="mode card" href="/h/{{ g.id }}"><span class="mode-icon" aria-hidden="true">🏠</span><span><strong>{{ g.name }}</strong></span><span class="chev" aria-hidden="true">›</span></a>
+{% endfor %}</div>
+{% else %}<div class="empty">No groups yet. Create the first one below.</div>{% endif %}
 
-<h2>New home group</h2>
-{% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
-<form method="post" action="/h/">
+<form method="post" action="/h/" class="card" style="margin-top:1.5rem">
+  <div class="card-title"><h3>New home group</h3></div>
+  {% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
   <label>Name <input name="name" required placeholder="Via Roma 12"></label>
   <label>Flatmates, comma separated <input name="members" required placeholder="Omer, Ali, Sara"></label>
   <button type="submit">Create</button>

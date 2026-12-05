@@ -1,25 +1,37 @@
 {% extends "base.html" %}
 {% block crumbs_wrap %}{% endblock %}
 {% block content %}
-<h1>Shared Costs</h1>
-<p class="sub">Split and settle shared costs. Pick what you're doing:</p>
+<section class="hero">
+  <div class="eyebrow">Hack the Transaction · Milano</div>
+  <h1>Split it fairly.<br>Settle it instantly.</h1>
+  <p>One app for the restaurant table, the shared flat and the family plan. Everyone pays their exact share, and every step is on a tamper-proof ledger.</p>
+  <div class="pills"><span>Exact to the cent</span><span>Card held, not charged</span><span>Hash-chained ledger</span></div>
+</section>
 
-<h2>Table</h2>
-<p>A group at a restaurant: tap what you had and pay your share.</p>
-<p>
-  {% if bill %}<a href="/t/{{ bill.id }}/host">Open {{ bill.name }}</a> · {% endif %}
-  <a href="/t/new">Start a new bill</a>
-</p>
-
-<h2>Home</h2>
-<p>Flatmates: add expenses, agree on them, settle up.</p>
-<p>{% if home %}<a href="/h/{{ home.id }}">Open {{ home.name }}</a> · {% endif %}<a href="/h/">All home groups</a></p>
-
-<h2>Subscriptions</h2>
-<p>One person pays a family plan; everyone else pays their share automatically.</p>
-<p>{% if subs %}<a href="/s/{{ subs.id }}">Open {{ subs.name }}</a> · {% endif %}<a href="/s/">All subscription groups</a></p>
-
-<h2>Ledger</h2>
-<p>Every payment and change, in a log nobody can quietly edit.</p>
-<p><a href="/ledger">Open the ledger</a></p>
+<div class="modes">
+  <a class="mode card" href="{{ '/t/%d/host' % bill.id if bill else '/t/new' }}">
+    <span class="mode-icon" aria-hidden="true">🍕</span>
+    <span><strong>Table</strong><small>Tap what you had, pay your share from your phone.</small>
+      {% if bill %}<span class="tag info" style="margin-top:.4rem">{{ bill.name }}</span>{% endif %}</span>
+    <span class="chev" aria-hidden="true">›</span>
+  </a>
+  <a class="mode card" href="{{ '/h/%d' % home.id if home else '/h/' }}">
+    <span class="mode-icon" aria-hidden="true">🏠</span>
+    <span><strong>Home</strong><small>Flatmates add expenses, agree, and settle up.</small>
+      {% if home %}<span class="tag info" style="margin-top:.4rem">{{ home.name }}</span>{% endif %}</span>
+    <span class="chev" aria-hidden="true">›</span>
+  </a>
+  <a class="mode card" href="{{ '/s/%d' % subs.id if subs else '/s/' }}">
+    <span class="mode-icon" aria-hidden="true">📺</span>
+    <span><strong>Subscriptions</strong><small>Everyone pays their share of the family plan automatically.</small>
+      {% if subs %}<span class="tag info" style="margin-top:.4rem">{{ subs.name }}</span>{% endif %}</span>
+    <span class="chev" aria-hidden="true">›</span>
+  </a>
+  <a class="mode card" href="/ledger">
+    <span class="mode-icon" aria-hidden="true">🔗</span>
+    <span><strong>Ledger</strong><small>Every payment and change, in a log nobody can quietly edit.</small></span>
+    <span class="chev" aria-hidden="true">›</span>
+  </a>
+</div>
+<p class="muted"><small><a href="/t/new">Start a new bill</a> · <a href="/h/">All home groups</a> · <a href="/s/">All subscription groups</a></small></p>
 {% endblock %}

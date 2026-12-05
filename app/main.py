@@ -36,6 +36,8 @@ except ImportError:
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 templates.env.filters["eur"] = lambda cents: f"EUR {(cents or 0) / 100:.2f}"
+# Avatar colour class: stable per name, one of .avatar.c0 … .c4 in base.html
+templates.env.filters["av"] = lambda name: f"c{sum(map(ord, name or '?')) % 5}"
 
 
 # ---------------------------------------------------------------- helpers

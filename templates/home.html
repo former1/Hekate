@@ -2,114 +2,171 @@
 {% block title %}{{ group.name }} · Home{% endblock %}
 {% block crumbs %}<li><a href="/h/">Home</a></li><li>{{ group.name }}</li>{% endblock %}
 {% block content %}
+{% set mine = balances|selectattr('name', 'equalto', me)|first %}
+{% set my_cents = mine.cents if mine else 0 %}
+{% set to_review = feed|selectattr('status', 'in', ['proposed', 'disputed'])|rejectattr('paid_by_member_id', 'equalto', m)|selectattr('my_vote', 'none')|list %}
+
+<div class="eyebrow">Home</div>
 <h1>{{ group.name }}</h1>
-<p class="sub">You are:
+
+<div class="people" aria-label="Viewing as">
   {% for mem in members %}
-    {% if mem.id == m %}<strong>{{ mem.name }}</strong>{% else %}<a href="/h/{{ group.id }}?m={{ mem.id }}">{{ mem.name }}</a>{% endif %}{% if not loop.last %} · {% endif %}
+    <a href="/h/{{ group.id }}?m={{ mem.id }}" class="person {{ 'me' if mem.id == m }}" {% if mem.id == m %}aria-current="true"{% endif %}>
+      <span class="avatar {{ mem.name|av }}">{{ mem.name[:1] }}</span><span>{{ mem.name }}</span>
+    </a>
   {% endfor %}
-</p>
+</div>
+
+<section class="hero">
+  <div class="stats" style="margin:0">
+    <div class="stat">
+      <span class="label">{% if my_cents > 0 %}You are owed{% elif my_cents < 0 %}You owe{% else %}Your balance{% endif %}</span>
+      <span class="value">{% if my_cents %}{{ (my_cents if my_cents > 0 else -my_cents)|eur }}{% else %}All even{% endif %}</span>
+    </div>
+    <div class="stat">
+      <span class="label">Waiting for you</span>
+      <span class="value">{{ to_review|length }} <small style="font-size:.9rem; font-weight:600">to review</small></span>
+    </div>
+  </div>
+</section>
 
 {% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
 
-<nav class="tabs" role="tablist">
-  <button type="button" role="tab" data-tab="expenses">Expenses ({{ feed|length }})</button>
-  <button type="button" role="tab" data-tab="add">Add expense</button>
-  <button type="button" role="tab" data-tab="balances">Balances &amp; settle up</button>
+<nav class="seg tabs" role="tablist">
+  <button type="button" role="tab" data-tab="expenses">Expenses · {{ feed|length }}</button>
+  <button type="button" role="tab" data-tab="add">Add</button>
+  <button type="button" role="tab" data-tab="balances">Settle up</button>
 </nav>
 
 <section id="tab-expenses" role="tabpanel">
-<p><small>New expenses need everyone else to agree. With no dispute, they count after 48 hours.</small></p>
-<ul class="plain">
-{% for e in feed %}
-  <li>
-    <strong>{{ e.description }}</strong> · {{ e.amount_cents|eur }} · paid by {{ e.payer }}
-    <span class="tag {{ 'ok' if e.source == 'verified' else '' }}">{{ 'verified' if e.source == 'verified' else 'self-reported' }}</span>
-    <span class="tag {{ 'ok' if e.status in ('agreed', 'resolved', 'settled') else 'bad' if e.status == 'disputed' else '' }}">{{ e.status }}</span>
-    <br><small>{{ e.category }} · split {{ e.split_rule }}
-      {% if e.votes %}· {% for v in e.votes %}{{ v.name }}: {{ v.vote }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
-      {% if e.receipt_hash %}· receipt {{ e.receipt_hash[:12] }}…{% endif %}
-    </small>
-    {% if e.status in ('proposed', 'disputed') %}
-      {% if e.paid_by_member_id != m %}
-      <div style="margin-top:.4rem">
-        <form method="post" action="/h/{{ group.id }}/vote/{{ e.id }}?m={{ m }}" class="inline">
-          <input type="hidden" name="vote" value="agree">
-          <button type="submit" style="width:auto; padding:.25rem .8rem" {% if e.my_vote == 'agree' %}disabled{% endif %}>Agree</button>
-        </form>
-        <form method="post" action="/h/{{ group.id }}/vote/{{ e.id }}?m={{ m }}" class="inline">
-          <input type="hidden" name="vote" value="dispute">
-          <button type="submit" class="secondary outline" style="width:auto; padding:.25rem .8rem" {% if e.my_vote == 'dispute' %}disabled{% endif %}>Dispute</button>
-        </form>
+  <p class="muted"><small>New expenses need everyone else to agree. With no dispute, they count after 48 hours.</small></p>
+  {% if feed %}
+  <div class="card">
+  <ul class="list">
+  {% for e in feed %}
+    <li>
+      <span class="avatar {{ e.payer|av }}">{{ e.payer[:1] }}</span>
+      <div class="grow">
+        <div class="title">{{ e.description }}</div>
+        <div class="meta">Paid by {{ e.payer }} · {{ e.category }} · split {{ e.split_rule }}</div>
+        <div style="display:flex; gap:.35rem; flex-wrap:wrap; margin-top:.4rem">
+          {% if e.source == 'verified' %}<span class="tag info">Verified by Stripe</span>{% else %}<span class="tag">Self-reported</span>{% endif %}
+          <span class="tag {{ 'ok' if e.status in ('agreed', 'resolved', 'settled') else 'bad' if e.status == 'disputed' else 'warn' }}">{{ e.status }}</span>
+          {% if e.receipt_hash %}<span class="tag plain" title="sha256 {{ e.receipt_hash }}">🧾 receipt {{ e.receipt_hash[:8] }}</span>{% endif %}
+        </div>
+        {% if e.votes %}<div class="meta" style="margin-top:.35rem">{% for v in e.votes %}{{ v.name }} {{ '✓' if v.vote == 'agree' else '✗' }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+        {% if e.status in ('proposed', 'disputed') %}
+          {% if e.paid_by_member_id != m %}
+          <div class="actions">
+            <form method="post" action="/h/{{ group.id }}/vote/{{ e.id }}?m={{ m }}">
+              <input type="hidden" name="vote" value="agree">
+              <button type="submit" class="sm" {% if e.my_vote == 'agree' %}disabled{% endif %}>{{ 'Agreed ✓' if e.my_vote == 'agree' else 'Agree' }}</button>
+            </form>
+            <form method="post" action="/h/{{ group.id }}/vote/{{ e.id }}?m={{ m }}">
+              <input type="hidden" name="vote" value="dispute">
+              <button type="submit" class="sm outline" {% if e.my_vote == 'dispute' %}disabled{% endif %}>{{ 'Disputed' if e.my_vote == 'dispute' else 'Dispute' }}</button>
+            </form>
+          </div>
+          {% elif e.status == 'disputed' %}
+          <div class="actions">
+            <form method="post" action="/h/{{ group.id }}/resolve/{{ e.id }}?m={{ m }}"><button type="submit" class="sm outline">Mark resolved</button></form>
+          </div>
+          {% endif %}
+        {% endif %}
       </div>
-      {% elif e.status == 'disputed' %}
-        <form method="post" action="/h/{{ group.id }}/resolve/{{ e.id }}?m={{ m }}" style="margin-top:.4rem"><button type="submit" class="outline" style="width:auto; padding:.25rem .8rem">Mark resolved</button></form>
-      {% endif %}
-    {% endif %}
-  </li>
-{% else %}
-  <li>No expenses yet. Add one in the "Add expense" tab.</li>
-{% endfor %}
-</ul>
+      <span class="amount">{{ e.amount_cents|eur }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+  </div>
+  {% else %}
+  <div class="empty">No expenses yet.<br><small>Add one in the “Add” tab.</small></div>
+  {% endif %}
 
-<details class="demo">
-  <summary>Demo tools</summary>
-  <form method="post" action="/h/{{ group.id }}/fastforward?m={{ m }}">
-    <button type="submit" class="secondary outline">Fast-forward 48 h</button>
-  </form>
-</details>
+  <details class="demo">
+    <summary>Demo tools</summary>
+    <form method="post" action="/h/{{ group.id }}/fastforward?m={{ m }}" style="margin:0">
+      <button type="submit" class="sm outline">⏩ Fast-forward 48 h</button>
+    </form>
+  </details>
 </section>
 
 <section id="tab-add" role="tabpanel" hidden>
-<h2>You paid for something</h2>
-<form method="post" action="/h/{{ group.id }}/expense?m={{ m }}" data-next-tab="expenses" enctype="multipart/form-data">
-  <input name="description" placeholder="What was it? (optional with a receipt)">
-  <input name="amount" inputmode="decimal" placeholder="Amount, e.g. 42.80 (optional with a receipt)">
-  <input name="category" placeholder="Category" value="general">
-  <select name="split_rule">
-    <option value="equal">Split equally</option>
-    <option value="weights">By weights (e.g. rent by room size)</option>
-    <option value="subset">Only members who use it</option>
-  </select>
-  <label>Receipt photo (optional) <input type="file" name="receipt" accept="image/*" capture="environment"></label>
-  <button type="submit">Add expense</button>
-</form>
+  <form method="post" action="/h/{{ group.id }}/expense?m={{ m }}" data-next-tab="expenses" enctype="multipart/form-data" class="card">
+    <div class="card-title"><h3>You paid for something</h3><span class="tag">self-reported</span></div>
+    <input name="description" placeholder="What was it? (optional with a receipt)">
+    <div class="grid-2">
+      <input name="amount" inputmode="decimal" placeholder="Amount, e.g. 42.80">
+      <input name="category" placeholder="Category" value="general">
+    </div>
+    <select name="split_rule">
+      <option value="equal">Split equally</option>
+      <option value="weights">By weights (e.g. rent by room size)</option>
+      <option value="subset">Only members who use it</option>
+    </select>
+    <label>Receipt photo (optional, Claude reads it) <input type="file" name="receipt" accept="image/*" capture="environment"></label>
+    <button type="submit">Add expense</button>
+  </form>
 
-<h2>Buy something for the house</h2>
-<p><small>Pay by card here and the expense is marked verified.</small></p>
-<form method="post" action="/h/{{ group.id }}/buy?m={{ m }}">
-  <input name="description" required placeholder="Dish soap, toilet paper…">
-  <input name="amount" required inputmode="decimal" placeholder="Amount, e.g. 18.40">
-  <button type="submit">Pay with card</button>
-</form>
+  <form method="post" action="/h/{{ group.id }}/buy?m={{ m }}" class="card">
+    <div class="card-title"><h3>Buy something for the house</h3><span class="tag info">Verified by Stripe</span></div>
+    <p class="muted"><small>Pay by card here and the expense is verified automatically, no receipt needed.</small></p>
+    <div class="grid-2">
+      <input name="description" required placeholder="Dish soap, toilet paper…">
+      <input name="amount" required inputmode="decimal" placeholder="Amount, e.g. 18.40">
+    </div>
+    <button type="submit">Pay with card</button>
+  </form>
 </section>
 
 <section id="tab-balances" role="tabpanel" hidden>
-<table>
-  <thead><tr><th>Member</th><th>Balance</th></tr></thead>
-  <tbody>
-  {% for b in balances %}
-    <tr><td>{{ b.name }}</td><td>{% if b.cents > 0 %}is owed {{ b.cents|eur }}{% elif b.cents < 0 %}owes {{ (-b.cents)|eur }}{% else %}even{% endif %}</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% if plan %}
-<h2>Settle up</h2>
-<p>{{ plan|length }} payment{{ '' if plan|length == 1 else 's' }} clear everything:</p>
-<ul class="plain">{% for p in plan %}<li>{{ p.from }} pays {{ p.to }} {{ p.cents|eur }}</li>{% endfor %}</ul>
-<form method="post" action="/h/{{ group.id }}/settle?m={{ m }}" data-next-tab="balances"><button type="submit">Settle up</button></form>
-{% else %}
-<p>Everyone is even. Nothing to settle.</p>
-{% endif %}
+  <div class="card">
+    <div class="card-title"><h3>Balances</h3><span class="muted"><small>agreed expenses</small></span></div>
+    <ul class="list">
+    {% for b in balances %}
+      <li style="align-items:center">
+        <span class="avatar sm {{ b.name|av }}">{{ b.name[:1] }}</span>
+        <span class="grow">{{ b.name }}{% if b.name == me %} <span class="muted">(you)</span>{% endif %}</span>
+        <span class="amount" style="color: {{ 'var(--ok)' if b.cents > 0 else 'var(--bad)' if b.cents < 0 else 'var(--muted)' }}">
+          {% if b.cents > 0 %}+{{ b.cents|eur }}{% elif b.cents < 0 %}−{{ (-b.cents)|eur }}{% else %}even{% endif %}
+        </span>
+      </li>
+    {% endfor %}
+    </ul>
+  </div>
 
-<div hx-get="/h/{{ group.id }}/settlement" hx-trigger="every 2s" hx-swap="innerHTML">
-  {% include "partials/settlement.html" %}
-</div>
+  {% if plan %}
+  <div class="card">
+    <div class="card-title"><h3>Settle up</h3><span class="tag info">{{ plan|length }} payment{{ '' if plan|length == 1 else 's' }}</span></div>
+    <ul class="list">
+    {% for p in plan %}
+      <li style="align-items:center">
+        <span class="avatar sm {{ p.from|av }}">{{ p.from[:1] }}</span>
+        <span class="grow">{{ p.from }} <span class="muted">→</span> {{ p.to }}</span>
+        <span class="amount">{{ p.cents|eur }}</span>
+      </li>
+    {% endfor %}
+    </ul>
+    <form method="post" action="/h/{{ group.id }}/settle?m={{ m }}" data-next-tab="balances" style="margin:1rem 0 0"><button type="submit">Settle up</button></form>
+  </div>
+  {% else %}
+  <div class="empty">Everyone is even. Nothing to settle. 🎉</div>
+  {% endif %}
+
+  <div hx-get="/h/{{ group.id }}/settlement" hx-trigger="every 2s" hx-swap="innerHTML">
+    {% include "partials/settlement.html" %}
+  </div>
 </section>
 
 <style>
-  .tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-  .tabs button { width: auto; margin: 0; padding: .35rem .9rem; }
-  .tabs button:not([aria-selected="true"]) { --pico-background-color: transparent; --pico-color: var(--pico-primary); }
+  .people { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; margin: .75rem 0 0; padding-bottom: .2rem; }
+  .people::-webkit-scrollbar { display: none; }
+  .person { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .8rem .3rem .3rem; border-radius: 999px;
+            border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600;
+            font-size: .9rem; white-space: nowrap; }
+  .person .avatar { width: 1.7rem; height: 1.7rem; font-size: .75rem; }
+  .person.me { border-color: var(--brand); background: var(--grad-soft); }
+  .tabs [aria-selected=true] { color: var(--ink); }
 </style>
 <script>
   // Tabs are client-side only. The page remembers the open tab across the redirect after a form,
@@ -123,18 +180,19 @@
         b.setAttribute("aria-selected", on);
         document.getElementById("tab-" + b.dataset.tab).hidden = !on;
       });
-      sessionStorage.setItem(key, name);
+      try { sessionStorage.setItem(key, name); } catch (e) {}
     }
     document.querySelectorAll(".tabs [data-tab]").forEach(function (b) {
       b.addEventListener("click", function () { show(b.dataset.tab); });
     });
     document.querySelectorAll("form[data-next-tab]").forEach(function (f) {
-      f.addEventListener("submit", function () { sessionStorage.setItem(key, f.dataset.nextTab); });
+      f.addEventListener("submit", function () { try { sessionStorage.setItem(key, f.dataset.nextTab); } catch (e) {} });
     });
+    var saved = null; try { saved = sessionStorage.getItem(key); } catch (e) {}
     var start = params.get("tab")
       || (params.has("settled") ? "balances" : null)
       || (params.has("bought") ? "expenses" : null)
-      || sessionStorage.getItem(key) || "expenses";
+      || saved || "expenses";
     show(document.getElementById("tab-" + start) ? start : "expenses");
   })();
 </script>

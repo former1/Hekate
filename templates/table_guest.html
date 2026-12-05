@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ bill.name }} · {{ member.name }}{% endblock %}
-{% block crumbs %}<li><a href="/t/{{ bill.id }}">{{ bill.name }}</a></li><li>{{ member.name }}</li>{% endblock %}
+{% block crumbs_wrap %}{% endblock %}
 {% block content %}
-<h1>{{ bill.name }}</h1>
-<p class="sub">Hi {{ member.name }}. Tap everything you had, then pay your share.</p>
+<div class="eyebrow">Hi {{ member.name }} 👋</div>
+<h1 style="margin-top:0">{{ bill.name }}</h1>
+<p class="sub">Tap everything you had. Shared items are split automatically.</p>
 {% include "partials/guest_items.html" %}
 {% endblock %}

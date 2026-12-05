@@ -2,11 +2,21 @@
 {% block title %}{{ bill.name }} · Closed{% endblock %}
 {% block crumbs %}<li><a href="/t/{{ bill.id }}/host">{{ bill.name }}</a></li><li>Closed</li>{% endblock %}
 {% block content %}
-<h1>{{ bill.name }} is closed</h1>
-<div class="notice ok">Charged to {{ host.name }}'s card: <strong>{{ (captured or 0)|eur }}</strong>. The rest of the hold is released.</div>
-{% if ious %}
-<h2>Still owed to {{ host.name }}</h2>
-<ul class="plain">{% for i in ious %}<li>{{ i.name }} owes {{ i.cents|eur }}</li>{% endfor %}</ul>
-{% else %}<p>Everyone paid their share.</p>{% endif %}
+<section class="hero">
+  <div class="eyebrow">Bill closed</div>
+  <h1>{{ bill.name }}</h1>
+  <div class="stats" style="margin:1rem 0 0">
+    <div class="stat"><span class="label">Charged to {{ host.name }}</span><span class="value">{{ (captured or 0)|eur }}</span></div>
+  </div>
+  <p>The rest of the hold is released automatically.</p>
+</section>
+<div class="card">
+  <div class="card-title"><h3>{% if ious %}Still owed to {{ host.name }}{% else %}All square{% endif %}</h3></div>
+  {% if ious %}
+  <ul class="list">{% for i in ious %}
+    <li><span class="avatar sm {{ i.name|av }}">{{ i.name[:1] }}</span><span class="grow">{{ i.name }}</span><span class="amount">{{ i.cents|eur }}</span></li>
+  {% endfor %}</ul>
+  {% else %}<p class="muted">Everyone paid their share.</p>{% endif %}
+</div>
 <p><a href="/t/{{ bill.id }}/host">&larr; Back to the bill</a> · <a href="/ledger">See the ledger</a></p>
 {% endblock %}

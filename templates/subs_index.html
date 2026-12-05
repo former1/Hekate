@@ -1,15 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Subscriptions · Shared Costs{% endblock %}
+{% block title %}Subscription groups · Shared Costs{% endblock %}
 {% block crumbs %}<li>Subscriptions</li>{% endblock %}
 {% block content %}
+<div class="eyebrow">Subscriptions</div>
 <h1>Subscription groups</h1>
 {% if groups %}
-<ul class="plain">{% for g in groups %}<li><a href="/s/{{ g.id }}">{{ g.name }}</a></li>{% endfor %}</ul>
-{% else %}<p>No subscription groups yet.</p>{% endif %}
+<div class="modes" style="margin-top:1rem">{% for g in groups %}
+  <a class="mode card" href="/s/{{ g.id }}"><span class="mode-icon" aria-hidden="true">📺</span><span><strong>{{ g.name }}</strong></span><span class="chev" aria-hidden="true">›</span></a>
+{% endfor %}</div>
+{% else %}<div class="empty">No groups yet. Create the first one below.</div>{% endif %}
 
-<h2>New subscription group</h2>
-{% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
-<form method="post" action="/s/">
+<form method="post" action="/s/" class="card" style="margin-top:1.5rem">
+  <div class="card-title"><h3>New subscription group</h3></div>
+  {% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
   <label>Name <input name="name" required placeholder="Family plans"></label>
   <label>Owner first, then members, comma separated <input name="members" required placeholder="Marco, Ali, Sara, Luca"></label>
   <button type="submit">Create</button>

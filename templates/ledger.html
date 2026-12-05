@@ -2,37 +2,59 @@
 {% block title %}Ledger · Shared Costs{% endblock %}
 {% block crumbs %}<li>Ledger</li>{% endblock %}
 {% block content %}
+<div class="eyebrow">Audit</div>
 <h1>Ledger</h1>
-<p class="sub">Every payment and change, newest first. Each row is chained to the one before it, so any edit shows up.</p>
+<p class="sub">Every payment and change, newest first. Each entry is sealed with a hash of the one before it, so any edit breaks the chain.</p>
 {% if not available %}
 <div class="notice bad">The ledger module isn't available yet.</div>
 {% else %}
-{% if verified == 'ok' %}<div class="notice ok"><strong>Chain intact</strong> · {{ rows|length }} rows checked</div>
-{% elif verified == 'bad' %}<div class="notice bad"><strong>Tampered at row {{ bad }}</strong></div>{% endif %}
-{% if tampered %}<div class="notice">Row {{ tampered }} was edited directly in the database. Now press "Check the chain".</div>{% endif %}
+<section class="hero chain {{ 'is-bad' if verified == 'bad' }}">
+  <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap; position:relative; z-index:1">
+    <div class="seal" aria-hidden="true">{{ '✗' if verified == 'bad' else '✓' if verified == 'ok' else '🔗' }}</div>
+    <div style="flex:1; min-width:180px">
+      {% if verified == 'ok' %}<h2 style="margin:0">Chain intact</h2><p>{{ rows|length }} entries checked. Nothing has been changed.</p>
+      {% elif verified == 'bad' %}<h2 style="margin:0">Tampered at entry #{{ bad }}</h2><p>That entry no longer matches its hash, so every entry after it is untrusted.</p>
+      {% else %}<h2 style="margin:0">{{ rows|length }} entries</h2><p>Check the chain to prove nothing was edited.</p>{% endif %}
+    </div>
+    <form method="post" action="/ledger/verify" style="margin:0"><button type="submit" class="sm" style="background:#fff; color:var(--brand); box-shadow:none">Check the chain</button></form>
+  </div>
+</section>
+{% if tampered %}<div class="notice">Entry #{{ tampered }} was edited directly in the database. Now press “Check the chain”.</div>{% endif %}
 
-<form method="post" action="/ledger/verify"><button type="submit" style="width:auto">Check the chain</button></form>
-
-<table>
-  <thead><tr><th>#</th><th>Time</th><th>What happened</th><th>Stripe</th></tr></thead>
-  <tbody>
-  {% for r in rows %}
-    <tr {% if bad == r.id %}style="outline: 2px solid #c62828"{% endif %}>
-      <td>{{ r.id }}</td>
-      <td><small>{{ r.created_at }}</small></td>
-      <td><code>{{ r.entry_type }}</code><br><small>{{ r.summary }}</small></td>
-      <td>{% if r.stripe_id %}<a href="{{ stripe_search }}{{ r.stripe_id }}" target="_blank" rel="noopener"><small>{{ r.stripe_id }}</small></a>{% endif %}</td>
-    </tr>
-  {% else %}
-    <tr><td colspan="4">No entries yet.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+<div class="card">
+<ul class="list timeline">
+{% for r in rows %}
+  <li class="{{ 'bad' if bad == r.id }}">
+    <span class="dot" aria-hidden="true"></span>
+    <div class="grow">
+      <div class="title"><code>{{ r.entry_type }}</code> <span class="muted"><small>#{{ r.id }}</small></span></div>
+      {% if r.summary %}<div class="meta">{{ r.summary }}</div>{% endif %}
+      <div class="meta">{{ r.created_at }} · hash <code>{{ r.hash[:10] }}</code>
+        {% if r.stripe_id %}· <a href="{{ stripe_search }}{{ r.stripe_id }}" target="_blank" rel="noopener">{{ r.stripe_id[:22] }}{{ '…' if r.stripe_id|length > 22 }}</a>{% endif %}</div>
+    </div>
+  </li>
+{% else %}
+  <li><div class="empty" style="width:100%">No entries yet.</div></li>
+{% endfor %}
+</ul>
+</div>
 
 <details class="demo">
   <summary>Demo tools</summary>
-  <form method="post" action="/ledger/tamper"><button type="submit" class="secondary outline">Tamper with a row</button></form>
-  <p><small>Edits one row directly in the database, without fixing its hash. Then check the chain.</small></p>
+  <form method="post" action="/ledger/tamper" style="margin:0"><button type="submit" class="sm outline">Tamper with an entry</button></form>
+  <p><small>Edits one entry directly in the database, without fixing its hash. Then check the chain.</small></p>
 </details>
 {% endif %}
+<style>
+  .chain.is-bad { background: linear-gradient(135deg, #e0245e, #a855f7); }
+  .seal { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; font-weight: 800;
+          background: rgba(255, 255, 255, .2); border: 1px solid rgba(255, 255, 255, .35); }
+  .timeline > li { position: relative; padding-left: 1.4rem; }
+  .timeline .dot { position: absolute; left: 0; top: 1.25rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--grad); }
+  .timeline > li:first-child .dot { top: .35rem; }
+  .timeline > li.bad { background: var(--bad-bg); border-radius: 10px; padding-right: .6rem; }
+  .timeline > li.bad .dot { background: var(--bad); }
+  .timeline code { font-size: .82rem; background: var(--info-bg); color: var(--info); }
+  .timeline .meta { word-break: break-word; }
+</style>
 {% endblock %}

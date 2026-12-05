@@ -1,11 +1,20 @@
-<p><strong>{{ progress.paid|eur }}</strong> paid by guests, of {{ progress.total|eur }}</p>
-<progress value="{{ progress.paid }}" max="{{ progress.total or 1 }}"></progress>
-<p>Your hold:
-  {% if progress.hold %}<span class="tag {{ 'ok' if progress.hold.status in ('authorized', 'captured') else 'bad' if progress.hold.status == 'failed' else '' }}">{{ progress.hold.status }}</span> {{ progress.hold.amount_cents|eur }}
-  {% else %}<span class="tag">not yet</span>{% endif %}
-</p>
+{% set hold = progress.hold %}
+<div class="stats">
+  <div class="stat"><span class="label">Paid by guests</span><span class="value money">{{ progress.paid|eur }}</span></div>
+  <div class="stat"><span class="label">Bill total</span><span class="value money">{{ progress.total|eur }}</span></div>
+  <div class="stat"><span class="label">Your card</span>
+    <span class="value" style="font-size:1rem; padding-top:.45rem">
+      {% if not hold %}<span class="tag">not held yet</span>
+      {% elif hold.status in ('authorized', 'captured') %}<span class="tag ok">{{ 'held' if hold.status == 'authorized' else 'charged' }} · {{ hold.amount_cents|eur }}</span>
+      {% elif hold.status == 'failed' %}<span class="tag bad">failed</span>
+      {% elif hold.status == 'released' %}<span class="tag">released</span>
+      {% else %}<span class="tag warn">waiting for card</span>{% endif %}
+    </span>
+  </div>
+</div>
+<progress value="{{ progress.paid }}" max="{{ progress.total or 1 }}" aria-label="{{ progress.pct }} % paid"></progress>
 {% if progress.paid_rows %}
-<ul class="plain">
-  {% for p in progress.paid_rows %}<li>{{ p.name or 'Guest' }} paid {{ p.amount_cents|eur }}</li>{% endfor %}
+<ul class="list" style="margin-top:1rem">
+  {% for p in progress.paid_rows %}<li><span class="avatar sm {{ (p.name or 'Guest')|av }}">{{ (p.name or 'G')[:1] }}</span><span class="grow">{{ p.name or 'Guest' }} <span class="tag ok">paid</span></span><span class="amount">{{ p.amount_cents|eur }}</span></li>{% endfor %}
 </ul>
-{% else %}<p><small>Nobody has paid yet.</small></p>{% endif %}
+{% else %}<p><small>Nobody has paid yet. Payments appear here live.</small></p>{% endif %}
