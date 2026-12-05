@@ -127,7 +127,7 @@
       <li style="align-items:center">
         <span class="avatar sm {{ b.name|av }}">{{ b.name[:1] }}</span>
         <span class="grow">{{ b.name }}{% if b.name == me %} <span class="muted">(you)</span>{% endif %}</span>
-        <span class="amount" style="color: {{ 'var(--ok)' if b.cents > 0 else 'var(--bad)' if b.cents < 0 else 'var(--muted)' }}">
+        <span class="amount" style="color: {{ 'var(--ok)' if b.cents > 0 else 'var(--bad)' if b.cents < 0 else 'var(--ink-2)' }}">
           {% if b.cents > 0 %}+{{ b.cents|eur }}{% elif b.cents < 0 %}−{{ (-b.cents)|eur }}{% else %}even{% endif %}
         </span>
       </li>
@@ -165,7 +165,7 @@
             border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600;
             font-size: .9rem; white-space: nowrap; }
   .person .avatar { width: 1.7rem; height: 1.7rem; font-size: .75rem; }
-  .person.me { border-color: var(--brand); background: var(--grad-soft); }
+  .person.me { border-color: var(--accent); background: var(--accent-tint); }
   .tabs [aria-selected=true] { color: var(--ink); }
 </style>
 <script>

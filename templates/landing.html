@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block title %}Shared Costs: everyone pays for what they had{% endblock %}
+{% block main_class %}landing{% endblock %}
+{% block crumbs_wrap %}{% endblock %}
+{% block head %}
+<style>
+  .landing { padding: 0; }
+  .band { padding: clamp(3rem, 8vw, 6rem) 0; }
+  .band + .band { border-top: 1px solid var(--line); }
+  .band .container { max-width: 1120px; }
+
+  /* 1. Hero: words left, a live-looking receipt right */
+  .lede { display: grid; gap: clamp(2rem, 5vw, 4rem); align-items: center; }
+  @media (min-width: 880px) { .lede { grid-template-columns: 1.15fr .85fr; } }
+  .lede .display em { font-style: italic; color: var(--accent); }
+  .lede .sub { font-size: clamp(1.05rem, 2.2vw, 1.25rem); max-width: 34ch; margin-bottom: 2rem; }
+  .cta { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+  .cta [role=button] { width: auto; margin: 0; padding-inline: 1.4rem; }
+  .cta .also { font-size: .93rem; color: var(--ink-2); }
+  .cta .also a { color: var(--ink); }
+
+  .slip { max-width: 380px; margin-inline: auto; transform: rotate(-1.2deg); box-shadow: var(--e2); padding: 1.6rem 1.4rem 2.4rem;
+          margin-top: 0; font-family: var(--mono); font-size: .86rem; }
+  .slip .head { text-align: center; margin: .4rem 0 1rem; }
+  .slip .head strong { display: block; font-family: var(--serif); font-size: 1.3rem; font-weight: 600; letter-spacing: -.01em; }
+  .slip .line { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; padding: .35rem 0; }
+  .slip .line .who { grid-column: 1 / -1; display: flex; gap: .3rem; }
+  .slip .who .avatar { width: 1.25rem; height: 1.25rem; font-size: .6rem; font-family: var(--sans); }
+  .slip hr { border: 0; border-top: 1px dashed var(--line); margin: .7rem 0; }
+  .slip .total { display: flex; justify-content: space-between; font-weight: 500; }
+  .slip .shares { margin-top: .9rem; display: grid; gap: .35rem; }
+  .slip .share { display: flex; justify-content: space-between; align-items: center; padding: .4rem .55rem; border-radius: var(--r-sm);
+                 background: var(--surface-2); font-family: var(--sans); }
+  .slip .share.paid { background: var(--ok-tint); }
+  .slip .share span:first-child { display: flex; gap: .45rem; align-items: center; font-weight: 600; }
+  .slip .share .avatar { width: 1.35rem; height: 1.35rem; font-size: .62rem; }
+  .slip .share .money { font-family: var(--mono); }
+
+  /* 2. Three situations: editorial numbered rows, alternating sides */
+  .kicker { font-family: var(--serif); font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.15; max-width: 22ch; margin: 0 0 3rem; }
+  .case { display: grid; gap: 1.5rem 3rem; align-items: center; padding: 2.5rem 0; border-top: 1px solid var(--line); }
+  @media (min-width: 880px) { .case { grid-template-columns: 5rem 1fr 1fr; } .case.flip .demo-bit { order: -1; grid-column: 2; }
+                               .case.flip .copy { grid-column: 3; } }
+  .case .num { font-family: var(--mono); font-size: .85rem; color: var(--accent); }
+  .case h3 { font-family: var(--serif); font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 600; margin: 0 0 .6rem; }
+  .case p { color: var(--ink-2); margin: 0 0 1rem; }
+  .case .copy a { font-weight: 600; }
+  .demo-bit { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 1rem 1.1rem; box-shadow: var(--e1); }
+  .demo-bit .row-mini { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-bottom: 1px solid var(--line); font-size: .93rem; }
+  .demo-bit .row-mini:last-child { border-bottom: 0; }
+  .demo-bit .row-mini .grow { flex: 1; }
+  .demo-bit .money { font-family: var(--mono); font-size: .88rem; }
+  .demo-bit .check { width: 1.2rem; height: 1.2rem; border-radius: 50%; display: grid; place-items: center; font-size: .65rem; font-weight: 700;
+                     border: 1.5px solid var(--line); color: transparent; }
+  .demo-bit .check.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .plus { color: var(--ok); } .minus { color: var(--bad); }
+
+  /* 3. How the money moves: one horizontal line, not cards */
+  .steps { list-style: none; padding: 0; margin: 2.5rem 0 0; display: grid; gap: 2rem; counter-reset: s; }
+  @media (min-width: 880px) { .steps { grid-template-columns: repeat(4, 1fr); gap: 1.5rem; } }
+  .steps li { list-style: none; position: relative; padding-top: 2.2rem; counter-increment: s; }
+  .steps li::before { content: counter(s); position: absolute; top: 0; left: 0; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+                      display: grid; place-items: center; background: var(--ink); color: var(--paper); font-family: var(--mono); font-size: .78rem; }
+  @media (min-width: 880px) { .steps li::after { content: ""; position: absolute; top: .8rem; left: 2.2rem; right: -.9rem; border-top: 1px dashed var(--line); }
+                              .steps li:last-child::after { display: none; } }
+  .steps strong { display: block; font-size: 1.05rem; margin-bottom: .3rem; }
+  .steps p { color: var(--ink-2); margin: 0; font-size: .95rem; }
+
+  /* 4. Trust: a dark ink band with two plain statements and a real-looking ledger excerpt */
+  .ink-band { --band-fg: #F3EDE1; background: var(--ink); color: var(--band-fg); }
+  .ink-band h2 { color: var(--band-fg); font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 0 0 1rem; max-width: 18ch; }
+  .ink-band p { color: color-mix(in srgb, var(--band-fg) 75%, transparent); }
+  .trust { display: grid; gap: 2.5rem; }
+  @media (min-width: 880px) { .trust { grid-template-columns: 1fr 1fr; align-items: start; } }
+  .promises { display: grid; gap: 1.4rem; margin-top: 2rem; }
+  .promises div { padding-left: 1rem; border-left: 2px solid var(--accent); }
+  .promises strong { display: block; color: var(--band-fg); margin-bottom: .2rem; }
+  .ledger-excerpt { font-family: var(--mono); font-size: .8rem; background: color-mix(in srgb, var(--band-fg) 6%, transparent);
+                    border: 1px solid color-mix(in srgb, var(--band-fg) 15%, transparent); border-radius: var(--r-lg); padding: 1.2rem; }
+  .ledger-excerpt .e { padding: .6rem 0; border-bottom: 1px dashed color-mix(in srgb, var(--band-fg) 18%, transparent); }
+  .ledger-excerpt .e:last-child { border-bottom: 0; }
+  .ledger-excerpt .t { color: var(--band-fg); }
+  .ledger-excerpt .h { color: color-mix(in srgb, var(--band-fg) 55%, transparent); word-break: break-all; }
+  .ledger-excerpt .ok { color: #6BC795; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme]) .ink-band { background: #0B0A08; border-block: 1px solid var(--line); }
+    :root:not([data-theme]) .ink-band strong { color: var(--band-fg); } }
+
+  /* 5. Questions + start */
+  .qa { display: grid; gap: 3rem; }
+  @media (min-width: 880px) { .qa { grid-template-columns: .9fr 1.1fr; } }
+  .qa details { border-bottom: 1px solid var(--line); padding: 1rem 0; margin: 0; }
+  .qa summary { font-weight: 600; }
+  .qa details p { color: var(--ink-2); margin: .6rem 0 0; }
+  .start h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 0 0 1rem; }
+  .start .demo-links { margin-top: 2rem; font-size: .93rem; color: var(--ink-2); }
+  .start .demo-links a { color: var(--ink); font-weight: 600; }
+  @media (prefers-reduced-motion: no-preference) { .slip { transition: transform .4s var(--ease); } .slip:hover { transform: rotate(0deg); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 1. Hero -->
+<section class="band" aria-labelledby="hero-title">
+  <div class="container lede">
+    <div>
+      <div class="eyebrow">For dinners, flats and family plans</div>
+      <h1 id="hero-title" class="display">Everyone pays for <em>what they had.</em></h1>
+      <p class="sub">Snap the bill, tap your plates, pay your part from your own phone. Nobody fronts the whole table, nobody chases anyone for €7.40.</p>
+      <div class="cta">
+        <a role="button" href="/t/new">Split a bill now</a>
+        <span class="also">or set up <a href="/h/">your flat</a> · <a href="/s/">a family plan</a></span>
+      </div>
+    </div>
+
+    <div class="receipt slip" aria-label="Example: a dinner bill split between three friends">
+      <div class="head"><span class="eyebrow" style="color:var(--ink-2)">Trattoria da Gino · table 4</span><strong>Friday dinner</strong></div>
+      <div class="line"><span>Pizza Margherita</span><span>9.50</span>
+        <span class="who"><span class="avatar c1">S</span></span></div>
+      <div class="line"><span>Risotto alla Milanese</span><span>16.00</span>
+        <span class="who"><span class="avatar c3">O</span></span></div>
+      <div class="line"><span>Bottle of Barbera</span><span>24.00</span>
+        <span class="who"><span class="avatar c1">S</span><span class="avatar c3">O</span><span class="avatar c4">L</span></span></div>
+      <div class="line"><span>Tiramisù</span><span>6.50</span>
+        <span class="who"><span class="avatar c4">L</span></span></div>
+      <hr>
+      <div class="total"><span>Total incl. 10% tip</span><span>61.60</span></div>
+      <div class="shares">
+        <div class="share paid"><span><span class="avatar c1">S</span>Sara</span><span class="money">€19.25 ✓ paid</span></div>
+        <div class="share paid"><span><span class="avatar c3">O</span>Omer</span><span class="money">€26.40 ✓ paid</span></div>
+        <div class="share"><span><span class="avatar c4">L</span>Luca</span><span class="money">€15.95</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Three situations -->
+<section class="band" aria-labelledby="cases-title">
+  <div class="container">
+    <p id="cases-title" class="kicker">Three places money gets awkward between people who like each other.</p>
+
+    <article class="case">
+      <div class="num">01 · Table</div>
+      <div class="copy">
+        <h3>The restaurant bill</h3>
+        <p>Scan the QR code on the host's phone, tap what you ate, and pay your share. Shared bottles split themselves. The host's card holds the total, so the restaurant is paid in full even if someone leaves early.</p>
+        <a href="/t/new">Start a bill →</a>
+      </div>
+      <div class="demo-bit" aria-hidden="true">
+        <div class="row-mini"><span class="check on">✓</span><span class="grow">Pizza Diavola</span><span class="money">11.50</span></div>
+        <div class="row-mini"><span class="check on">✓</span><span class="grow">Birra Moretti <small class="muted">· with Ali</small></span><span class="money">2.50</span></div>
+        <div class="row-mini"><span class="check"></span><span class="grow">Caffè</span><span class="money">2.00</span></div>
+        <div class="row-mini"><strong class="grow">Your share</strong><strong class="money">€15.40</strong></div>
+      </div>
+    </article>
+
+    <article class="case flip">
+      <div class="num">02 · Home</div>
+      <div class="copy">
+        <h3>The flat's shopping and rent</h3>
+        <p>Add what you paid for, with a photo of the receipt if you have one. Flatmates agree or flag it. Rent can split by room size. When you settle up, everyone pays at most once.</p>
+        <a href="/h/">Set up your flat →</a>
+      </div>
+      <div class="demo-bit" aria-hidden="true">
+        <div class="row-mini"><span class="avatar sm c1">S</span><span class="grow">Sara</span><span class="money plus">+ €610.00</span></div>
+        <div class="row-mini"><span class="avatar sm c3">A</span><span class="grow">Ali</span><span class="money plus">+ €30.00</span></div>
+        <div class="row-mini"><span class="avatar sm c3">O</span><span class="grow">Omer</span><span class="money minus">− €640.00</span></div>
+        <div class="row-mini"><span class="grow muted"><small>2 payments settle everything</small></span><span class="tag info">Settle up</span></div>
+      </div>
+    </article>
+
+    <article class="case">
+      <div class="num">03 · Subscriptions</div>
+      <div class="copy">
+        <h3>The family plan one person pays</h3>
+        <p>Everyone on the plan is charged their share three days before it renews, straight to the person who pays it. Someone joins halfway through the month? They pay for the days they had.</p>
+        <a href="/s/">Share a plan →</a>
+      </div>
+      <div class="demo-bit" aria-hidden="true">
+        <div class="row-mini"><span class="grow"><strong>Spotify Family</strong><br><small class="muted">€17.99 · 6 seats · renews on the 5th</small></span><span class="money">€2.99 each</span></div>
+        <div class="row-mini"><span class="avatar sm c3">A</span><span class="grow">Ali</span><span class="tag ok">paid</span></div>
+        <div class="row-mini"><span class="avatar sm c1">S</span><span class="grow">Sara</span><span class="tag ok">paid</span></div>
+        <div class="row-mini"><span class="avatar sm c4">L</span><span class="grow">Luca</span><span class="tag warn">card retrying</span></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- 3. How it works -->
+<section class="band" aria-labelledby="how-title">
+  <div class="container">
+    <div class="eyebrow">At the table</div>
+    <h2 id="how-title" style="margin:0; font-size:clamp(1.8rem,4vw,2.6rem); max-width:20ch">From one bill to everyone's share in about a minute.</h2>
+    <ol class="steps">
+      <li><strong>Snap or type the bill</strong><p>Take a photo of the receipt and the items are read for you, or type them in.</p></li>
+      <li><strong>Hold it on one card</strong><p>The host's card holds the total. Nothing is charged yet.</p></li>
+      <li><strong>Everyone taps and pays</strong><p>Guests scan the QR code, tick their plates and pay with their own card.</p></li>
+      <li><strong>Close the bill</strong><p>The host is charged only what's left. Anyone who didn't pay owes them, on record.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 4. Trust -->
+<section class="band ink-band" aria-labelledby="trust-title">
+  <div class="container trust">
+    <div>
+      <div class="eyebrow" style="color:#FB8A5B">Why you can trust it</div>
+      <h2 id="trust-title">Money between friends should leave a paper trail.</h2>
+      <div class="promises">
+        <div><strong>Your card is held, not charged.</strong><p>Hosts only pay what the others didn't. The rest of the hold is released.</p></div>
+        <div><strong>Every change is written down.</strong><p>Each payment, vote and settlement goes into a log where every entry seals the one before it. Edit one line and the whole chain shows it.</p></div>
+        <div><strong>Payments go through Stripe.</strong><p>Card details never touch this app. Money moves straight between the people involved.</p></div>
+      </div>
+    </div>
+    <div class="ledger-excerpt" aria-label="Example ledger entries">
+      <div class="e"><span class="t">share_paid</span> · Sara · €19.25<br><span class="h">hash 9c41e0b7…  prev 5a2f…</span></div>
+      <div class="e"><span class="t">expense_agreed</span> · Groceries · €84.60<br><span class="h">hash 5a2f88d1…  prev e07c…</span></div>
+      <div class="e"><span class="t">transfer_sent</span> · Omer → Sara · €610.00<br><span class="h">hash e07c13aa…  prev 1b9d…</span></div>
+      <div class="e"><span class="ok">✓ chain intact</span> · 3 of 3 entries verified</div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Questions + start -->
+<section class="band" aria-labelledby="start-title">
+  <div class="container qa">
+    <div class="start">
+      <h2 id="start-title">Start with tonight's bill.</h2>
+      <p class="muted">No account, no app to install. Guests only need the link.</p>
+      <div class="cta" style="margin-top:1.5rem">
+        <a role="button" href="/t/new">Split a bill</a>
+        <a role="button" class="outline" href="/h/">Set up a flat</a>
+      </div>
+      {% if bill or home or subs %}
+      <p class="demo-links">Or look around the demo:
+        {% if bill %}<a href="/t/{{ bill.id }}/host">{{ bill.name }}</a>{% endif %}{% if bill and (home or subs) %} · {% endif %}
+        {% if home %}<a href="/h/{{ home.id }}">{{ home.name }}</a>{% endif %}{% if home and subs %} · {% endif %}
+        {% if subs %}<a href="/s/{{ subs.id }}">{{ subs.name }}</a>{% endif %}
+        · <a href="/ledger">the ledger</a></p>
+      {% endif %}
+    </div>
+    <div>
+      <details><summary>Do my friends need to download anything?</summary><p>No. They scan the QR code or open the link, type their name and tap what they had.</p></details>
+      <details><summary>What if someone leaves without paying?</summary><p>The host's card already covers the bill, so the restaurant is paid. When the host closes the bill, whoever didn't pay is recorded as owing the host exactly their share.</p></details>
+      <details><summary>How is a shared bottle split?</summary><p>Everyone who ticks it pays an equal part. The tip is split in proportion to what each person ordered, and the shares always add up to the exact cent.</p></details>
+      <details><summary>Can my flatmate add a fake expense?</summary><p>Anyone can propose one, but it only counts once the others agree, or after 48 hours with no objection. Things bought through the app are marked as verified.</p></details>
+    </div>
+  </div>
+</section>
+{% endblock %}

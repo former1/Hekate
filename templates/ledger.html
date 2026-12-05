@@ -8,7 +8,7 @@
 {% if not available %}
 <div class="notice bad">The ledger module isn't available yet.</div>
 {% else %}
-<section class="hero chain {{ 'is-bad' if verified == 'bad' }}">
+<section class="hero chain {{ 'is-bad' if verified == 'bad' else 'is-ok' if verified == 'ok' }}">
   <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap; position:relative; z-index:1">
     <div class="seal" aria-hidden="true">{{ '✗' if verified == 'bad' else '✓' if verified == 'ok' else '🔗' }}</div>
     <div style="flex:1; min-width:180px">
@@ -16,7 +16,7 @@
       {% elif verified == 'bad' %}<h2 style="margin:0">Tampered at entry #{{ bad }}</h2><p>That entry no longer matches its hash, so every entry after it is untrusted.</p>
       {% else %}<h2 style="margin:0">{{ rows|length }} entries</h2><p>Check the chain to prove nothing was edited.</p>{% endif %}
     </div>
-    <form method="post" action="/ledger/verify" style="margin:0"><button type="submit" class="sm" style="background:#fff; color:var(--brand); box-shadow:none">Check the chain</button></form>
+    <form method="post" action="/ledger/verify" style="margin:0"><button type="submit" class="sm">Check the chain</button></form>
   </div>
 </section>
 {% if tampered %}<div class="notice">Entry #{{ tampered }} was edited directly in the database. Now press “Check the chain”.</div>{% endif %}
@@ -46,15 +46,17 @@
 </details>
 {% endif %}
 <style>
-  .chain.is-bad { background: linear-gradient(135deg, #e0245e, #a855f7); }
+  .chain.is-bad { background: var(--bad-tint); border-color: var(--bad); }
+  .chain.is-bad .seal { background: var(--bad); color: #fff; border-color: var(--bad); }
+  .chain.is-ok .seal { background: var(--ok); color: #fff; border-color: var(--ok); }
   .seal { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; font-weight: 800;
-          background: rgba(255, 255, 255, .2); border: 1px solid rgba(255, 255, 255, .35); }
+          background: var(--surface-2); border: 1px solid var(--line); font-family: var(--mono); }
   .timeline > li { position: relative; padding-left: 1.4rem; }
-  .timeline .dot { position: absolute; left: 0; top: 1.25rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--grad); }
+  .timeline .dot { position: absolute; left: 0; top: 1.25rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); }
   .timeline > li:first-child .dot { top: .35rem; }
-  .timeline > li.bad { background: var(--bad-bg); border-radius: 10px; padding-right: .6rem; }
+  .timeline > li.bad { background: var(--bad-tint); border-radius: 10px; padding-right: .6rem; }
   .timeline > li.bad .dot { background: var(--bad); }
-  .timeline code { font-size: .82rem; background: var(--info-bg); color: var(--info); }
+  .timeline code { font-size: .8rem; background: var(--surface-2); color: var(--ink); }
   .timeline .meta { word-break: break-word; }
 </style>
 {% endblock %}

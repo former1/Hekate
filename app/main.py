@@ -168,7 +168,7 @@ def dashboard(request: Request):
         "SELECT b.id, g.name FROM bills b JOIN groups g ON g.id = b.group_id ORDER BY b.id LIMIT 1")
     home = db.query_one("SELECT id, name FROM groups WHERE type = 'home' ORDER BY id LIMIT 1")
     subs = db.query_one("SELECT id, name FROM groups WHERE type = 'subscription' ORDER BY id LIMIT 1")
-    return templates.TemplateResponse(request, "dashboard.html", {"bill": bill, "home": home, "subs": subs})
+    return templates.TemplateResponse(request, "landing.html", {"bill": bill, "home": home, "subs": subs})
 
 
 # ---------------------------------------------------------------- Table: host

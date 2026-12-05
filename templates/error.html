@@ -5,9 +5,9 @@
   <div class="seal-err" aria-hidden="true">!</div>
   <h1 style="font-size:1.4rem">{{ title }}</h1>
   <p class="muted">Something went wrong talking to the payment engine. The details are below.</p>
-  <pre style="white-space: pre-wrap; text-align:left; font-size:.8rem; margin: 1rem 0; padding: .8rem; border-radius: 10px; background: var(--bad-bg); color: var(--ink)">{{ error }}</pre>
+  <pre style="white-space: pre-wrap; text-align:left; font-size:.8rem; margin: 1rem 0; padding: .8rem; border-radius: 10px; background: var(--bad-tint); color: var(--ink)">{{ error }}</pre>
   <a role="button" class="outline" href="{{ back }}">&larr; Go back</a>
 </div>
 <style>.seal-err { width: 3rem; height: 3rem; margin: 0 auto 1rem; border-radius: 50%; display: grid; place-items: center;
-  font-weight: 800; font-size: 1.4rem; color: var(--bad); background: var(--bad-bg); }</style>
+  font-weight: 800; font-size: 1.4rem; color: var(--bad); background: var(--bad-tint); }</style>
 {% endblock %}
