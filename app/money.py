@@ -3,6 +3,10 @@
 Pages call these; only app/webhooks.py marks things paid / captured / failed.
 All amounts are integer euro cents.
 """
+import calendar
+import time
+from datetime import datetime, timezone
+
 import stripe
 
 from app import config, db, ledger, splits
@@ -299,3 +303,200 @@ def transfer_settlement_line(line_id: int, payment_intent_id: str) -> str:
                   stripe_id=transfer.id)
     finish_settlement_if_done(line["settlement_id"])
     return transfer.id
+
+
+# --------------------------------------------------------------------------- Subscriptions
+
+# Test clocks hold a few customers each. When the shared clock is full we make another and
+# remember it here, so advance_clock() moves every clock the demo customers live on.
+_extra_clocks: list[str] = []
+
+
+def _service(service_id: int) -> dict:
+    svc = db.query_one(
+        "SELECT s.*, g.created_at AS group_created_at FROM services s "
+        "JOIN groups g ON g.id = s.group_id WHERE s.id = ?",
+        (service_id,),
+    )
+    if svc is None:
+        raise ValueError(f"Service {service_id} not found")
+    return svc
+
+
+def create_service(group_id: int, owner_member_id: int, name: str, total_cents: int,
+                   seats: int, renews_day: int) -> int:
+    """One Product + monthly Price per service; the Price is one seat's share. Returns service id.
+
+    share = total // seats; the owner absorbs the leftover cents and isn't charged.
+    """
+    if seats < 2 or total_cents <= 0:
+        raise ValueError("A shared plan needs a price and at least 2 seats")
+    share = total_cents // seats
+    service_id = db.execute(
+        "INSERT INTO services (group_id, owner_member_id, name, total_cents, seats, renews_day, share_cents) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (group_id, owner_member_id, name, total_cents, seats, renews_day, share),
+    )
+    stamp = _stamp(_service(service_id)["group_created_at"])
+    metadata = _md(kind="service", group_id=group_id, service_id=service_id, member_id=owner_member_id)
+    product = stripe.Product.create(name=f"{name} share", metadata=metadata,
+                                    idempotency_key=f"product-{service_id}-{stamp}")
+    price = stripe.Price.create(product=product.id, unit_amount=share, currency=CURRENCY,
+                                recurring={"interval": "month"}, metadata=metadata,
+                                idempotency_key=f"price-{service_id}-{share}-{stamp}")
+    db.execute("UPDATE services SET stripe_product_id = ?, stripe_price_id = ? WHERE id = ?",
+               (product.id, price.id, service_id))
+    ledger.append("service_created",
+                  {"service_id": service_id, "group_id": group_id, "name": name, "total_cents": total_cents,
+                   "seats": seats, "share_cents": share, "renews_day": renews_day},
+                  stripe_id=price.id)
+    return service_id
+
+
+def _ensure_customer(member: dict) -> str:
+    """The member's Stripe Customer, created on a test clock so the demo can fast-forward billing."""
+    if member["customer_id"]:
+        return member["customer_id"]
+    clock = _extra_clocks[-1] if _extra_clocks else config.TEST_CLOCK
+    params = {"name": member["name"], "email": member["email"],
+              "metadata": _md(member_id=member["id"], group_id=member["group_id"])}
+    try:
+        customer = stripe.Customer.create(test_clock=clock, **params)
+    except stripe.InvalidRequestError as exc:
+        if getattr(exc, "code", None) != "test_clocks_customer_limit_reached":
+            raise
+        base = stripe.test_helpers.TestClock.retrieve(clock).frozen_time
+        new_clock = stripe.test_helpers.TestClock.create(frozen_time=base, name="Shared Costs demo")
+        _extra_clocks.append(new_clock.id)
+        customer = stripe.Customer.create(test_clock=new_clock.id, **params)
+    db.execute("UPDATE members SET customer_id = ? WHERE id = ?", (customer.id, member["id"]))
+    return customer.id
+
+
+def _billing_anchor(now_ts: int, renews_day: int) -> int:
+    """Next moment after now_ts that is 3 days before a renewal on `renews_day` (00:00 UTC)."""
+    now = datetime.fromtimestamp(now_ts, timezone.utc)
+    year, month = now.year, now.month
+    for _ in range(3):
+        day = min(renews_day, calendar.monthrange(year, month)[1])
+        anchor = int(datetime(year, month, day, tzinfo=timezone.utc).timestamp()) - 3 * 86400
+        if anchor > now_ts + 3600:  # Stripe needs the anchor in the future
+            return anchor
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    raise ValueError("Couldn't compute a billing date")
+
+
+def subscribe(member_id: int, service_id: int) -> str:
+    """Checkout (mode=subscription) for one member's share, paid to the owner. Returns the URL."""
+    svc = _service(service_id)
+    member = _member(member_id)
+    if member_id == svc["owner_member_id"]:
+        raise ValueError("The owner pays the plan and isn't charged a share")
+    owner = _member(svc["owner_member_id"])
+    if not owner["connect_account_id"]:
+        raise ValueError(f"{owner['name']} has no Stripe account to receive the shares")
+    existing = db.query_one(
+        "SELECT * FROM member_subscriptions WHERE service_id = ? AND member_id = ?", (service_id, member_id))
+    if existing and existing["stripe_subscription_id"] and existing["status"] != "canceled":
+        raise ValueError(f"{member['name']} has already joined {svc['name']}")
+
+    customer_id = _ensure_customer(member)
+    clock_id = stripe.Customer.retrieve(customer_id).test_clock
+    # A test-clock customer lives in the clock's time, so the anchor is measured from there.
+    now_ts = stripe.test_helpers.TestClock.retrieve(clock_id).frozen_time if clock_id else time.time()
+    anchor = _billing_anchor(int(now_ts), svc["renews_day"])
+
+    metadata = _md(kind="subscription", group_id=svc["group_id"], service_id=service_id, member_id=member_id)
+    session = stripe.checkout.Session.create(
+        mode="subscription",
+        customer=customer_id,
+        line_items=[{"price": svc["stripe_price_id"], "quantity": 1}],
+        subscription_data={
+            "transfer_data": {"destination": owner["connect_account_id"]},
+            "billing_cycle_anchor": anchor,
+            "proration_behavior": "create_prorations",
+            "metadata": metadata,
+        },
+        metadata=metadata,
+        success_url=f"{BASE_URL}/s/{svc['group_id']}?joined=1",
+        cancel_url=f"{BASE_URL}/s/{svc['group_id']}",
+        # Same member, same price, same minute: a double click reuses the session.
+        idempotency_key=f"sub-{service_id}-{member_id}-{svc['stripe_price_id']}-{int(time.time() // 60)}",
+    )
+    db.execute(
+        "INSERT INTO member_subscriptions (service_id, member_id, share_cents, status) VALUES (?, ?, ?, 'pending') "
+        "ON CONFLICT(service_id, member_id) DO UPDATE SET share_cents = excluded.share_cents, "
+        "status = 'pending', stripe_subscription_id = NULL",
+        (service_id, member_id, svc["share_cents"]),
+    )
+    return session.url
+
+
+def cancel(member_id: int, service_id: int) -> None:
+    """Leave a plan. Stripe prorates; the webhook marks the row canceled."""
+    row = db.query_one(
+        "SELECT * FROM member_subscriptions WHERE service_id = ? AND member_id = ?", (service_id, member_id))
+    if row is None:
+        raise ValueError("Not subscribed")
+    if not row["stripe_subscription_id"]:
+        # Never got past Checkout, so there's nothing in Stripe to cancel.
+        db.execute("UPDATE member_subscriptions SET status = 'canceled' WHERE id = ?", (row["id"],))
+        return
+    stripe.Subscription.cancel(row["stripe_subscription_id"], prorate=True,
+                               idempotency_key=f"cancel-{row['stripe_subscription_id']}")
+
+
+def change_price(service_id: int, new_total_cents: int) -> None:
+    """New monthly Price for everyone, from the next invoice on (no proration)."""
+    svc = _service(service_id)
+    if new_total_cents <= 0:
+        raise ValueError("Price must be more than EUR 0.00")
+    share = new_total_cents // svc["seats"]
+    price = stripe.Price.create(
+        product=svc["stripe_product_id"], unit_amount=share, currency=CURRENCY,
+        recurring={"interval": "month"},
+        metadata=_md(kind="service", group_id=svc["group_id"], service_id=service_id),
+        idempotency_key=f"price-{service_id}-{share}-{_stamp(svc['group_created_at'])}",
+    )
+    for row in db.query(
+        "SELECT * FROM member_subscriptions WHERE service_id = ? AND status IN ('active', 'past_due') "
+        "AND stripe_subscription_id IS NOT NULL", (service_id,)
+    ):
+        sub = stripe.Subscription.retrieve(row["stripe_subscription_id"])
+        item_id = sub["items"]["data"][0]["id"]
+        stripe.Subscription.modify(row["stripe_subscription_id"],
+                                   items=[{"id": item_id, "price": price.id}],
+                                   proration_behavior="none")
+        db.execute("UPDATE member_subscriptions SET share_cents = ? WHERE id = ?", (share, row["id"]))
+    db.execute("UPDATE services SET total_cents = ?, share_cents = ?, stripe_price_id = ? WHERE id = ?",
+               (new_total_cents, share, price.id, service_id))
+    ledger.append("price_changed",
+                  {"service_id": service_id, "old_total_cents": svc["total_cents"],
+                   "new_total_cents": new_total_cents, "share_cents": share},
+                  stripe_id=price.id)
+
+
+def advance_clock(days: int = 31) -> None:
+    """DEMO: move the test clock(s) forward so renewals happen now. Waits until Stripe is done."""
+    for clock_id in [config.TEST_CLOCK, *_extra_clocks]:
+        clock = stripe.test_helpers.TestClock.retrieve(clock_id)
+        target = clock.frozen_time + days * 86400
+        stripe.test_helpers.TestClock.advance(clock_id, frozen_time=target)
+        for _ in range(60):
+            clock = stripe.test_helpers.TestClock.retrieve(clock_id)
+            if clock.status == "ready":
+                break
+            time.sleep(1)
+        else:
+            raise TimeoutError(f"Test clock {clock_id} is still advancing; try again in a minute")
+        ledger.append("clock_advanced", {"days": days, "frozen_time": target}, stripe_id=clock_id)
+
+
+def portal_url(member_id: int) -> str:
+    """Stripe's customer portal, where a member updates their card."""
+    member = _member(member_id)
+    if not member["customer_id"]:
+        raise ValueError(f"{member['name']} hasn't joined a plan yet")
+    session = stripe.billing_portal.Session.create(customer=member["customer_id"],
+                                                   return_url=f"{BASE_URL}/s/{member['group_id']}")
+    return session.url

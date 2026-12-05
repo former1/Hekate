@@ -5,6 +5,7 @@ CLI's v1.* thin events) is acknowledged and ignored.
 """
 import json
 import sqlite3
+from datetime import datetime, timezone
 
 import stripe
 from fastapi import APIRouter, Request
@@ -137,11 +138,25 @@ def _settlement_completed(session: dict, md: dict) -> None:
     money.transfer_settlement_line(line_id, pi)
 
 
+def _subscription_completed(session: dict, md: dict) -> None:
+    sub_id = session.get("subscription")
+    service_id, member_id = _int(md.get("service_id")), _int(md.get("member_id"))
+    db.execute(
+        "UPDATE member_subscriptions SET stripe_subscription_id = ?, status = 'active' "
+        "WHERE service_id = ? AND member_id = ?",
+        (sub_id, service_id, member_id),
+    )
+    ledger.append("member_subscribed",
+                  {"service_id": service_id, "member_id": member_id, "amount_cents": session.get("amount_total")},
+                  stripe_id=sub_id)
+
+
 CHECKOUT_KINDS = {
     "table_hold": _table_hold_completed,
     "table_share": _table_share_completed,
     "house_purchase": _house_purchase_completed,
     "settlement": _settlement_completed,
+    "subscription": _subscription_completed,
 }
 
 
@@ -175,9 +190,86 @@ def on_pi_failed(pi: dict) -> None:
     )
 
 
+# --------------------------------------------------------------------------- invoices + subscriptions
+
+
+def _sub_row(sub_id: str | None, md: dict) -> dict | None:
+    """Find our member_subscriptions row by Stripe id, or by metadata when invoice.paid beats
+    checkout.session.completed (then the id isn't stored yet, so store it now)."""
+    row = None
+    if sub_id:
+        row = db.query_one("SELECT * FROM member_subscriptions WHERE stripe_subscription_id = ?", (sub_id,))
+    if row is None and md.get("service_id") and md.get("member_id"):
+        row = db.query_one("SELECT * FROM member_subscriptions WHERE service_id = ? AND member_id = ?",
+                           (_int(md["service_id"]), _int(md["member_id"])))
+        if row and sub_id and not row["stripe_subscription_id"]:
+            db.execute("UPDATE member_subscriptions SET stripe_subscription_id = ? WHERE id = ?", (sub_id, row["id"]))
+    return row
+
+
+def _invoice_sub(invoice: dict) -> tuple[str | None, dict]:
+    details = ((invoice.get("parent") or {}).get("subscription_details") or {})
+    return details.get("subscription"), details.get("metadata") or {}
+
+
+def _ts(epoch) -> str:
+    """Stripe epoch -> our timestamp format. Under a test clock this is the clock's (demo) time."""
+    return datetime.fromtimestamp(int(epoch), timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def on_invoice_paid(invoice: dict) -> None:
+    sub_id, md = _invoice_sub(invoice)
+    row = _sub_row(sub_id, md)
+    if row is None:
+        return
+    paid_at = (invoice.get("status_transitions") or {}).get("paid_at") or invoice.get("created")
+    db.execute("UPDATE member_subscriptions SET status = 'active', last_paid_at = ? WHERE id = ?",
+               (_ts(paid_at) if paid_at else None, row["id"]))
+    ledger.append("invoice_paid", {"service_id": row["service_id"], "member_id": row["member_id"],
+                                   "amount_cents": invoice.get("amount_paid")},
+                  stripe_id=invoice.get("id"))
+
+
+def on_invoice_failed(invoice: dict) -> None:
+    sub_id, md = _invoice_sub(invoice)
+    row = _sub_row(sub_id, md)
+    if row is None:
+        return
+    # Smart Retries try the card again on their own; invoice.paid flips it back to active.
+    db.execute("UPDATE member_subscriptions SET status = 'past_due' WHERE id = ?", (row["id"],))
+    ledger.append("invoice_failed", {"service_id": row["service_id"], "member_id": row["member_id"],
+                                     "amount_cents": invoice.get("amount_due")},
+                  stripe_id=invoice.get("id"))
+
+
+SUB_STATUS = {"active": "active", "trialing": "active", "past_due": "past_due", "unpaid": "past_due",
+              "canceled": "canceled", "incomplete_expired": "canceled", "incomplete": "pending",
+              "paused": "past_due"}
+
+
+def on_subscription_updated(sub: dict) -> None:
+    row = _sub_row(sub.get("id"), _meta(sub))
+    status = SUB_STATUS.get(sub.get("status"))
+    if row and status:
+        db.execute("UPDATE member_subscriptions SET status = ? WHERE id = ?", (status, row["id"]))
+
+
+def on_subscription_deleted(sub: dict) -> None:
+    row = _sub_row(sub.get("id"), _meta(sub))
+    if row is None:
+        return
+    db.execute("UPDATE member_subscriptions SET status = 'canceled' WHERE id = ?", (row["id"],))
+    ledger.append("subscription_canceled", {"service_id": row["service_id"], "member_id": row["member_id"]},
+                  stripe_id=sub.get("id"))
+
+
 HANDLERS = {
     "checkout.session.completed": on_checkout_completed,
     "payment_intent.succeeded": on_pi_succeeded,
     "payment_intent.canceled": on_pi_canceled,
     "payment_intent.payment_failed": on_pi_failed,
+    "invoice.paid": on_invoice_paid,
+    "invoice.payment_failed": on_invoice_failed,
+    "customer.subscription.updated": on_subscription_updated,
+    "customer.subscription.deleted": on_subscription_deleted,
 }
