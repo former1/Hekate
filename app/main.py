@@ -397,13 +397,35 @@ def home_page(request: Request, group_id: int, m: int | None = None, error: str 
         e["my_vote"] = next((v["vote"] for v in votes if v["expense_id"] == e["id"] and v["member_id"] == m), None)
 
     bal = splits.balances(group_id)
+    try:
+        from app import money
+        payouts = money.payout_status(m)  # none | pending | ready
+    except Exception:
+        log.exception("payout_status failed")
+        payouts = None
     ctx = {
         "group": group, "members": members, "m": m, "me": names[m], "feed": feed, "error": error,
+        "payouts": payouts,
         "balances": [{"name": names.get(mid, "?"), "cents": c} for mid, c in bal.items()],
         "plan": [{"from": names.get(f, "?"), "to": names.get(t, "?"), "cents": c} for f, t, c in splits.net_balances(group_id)],
         **settlement_context(group_id),
     }
     return templates.TemplateResponse(request, "home.html", ctx)
+
+
+# ---------------------------------------------------------------- Payouts (receive money)
+
+@app.get("/payouts/{member_id}")
+def payouts_start(request: Request, member_id: int):
+    # Also Stripe's refresh_url: opening it again makes a fresh onboarding link.
+    url, err = money_call(request, "payout_onboarding_url", member_id)
+    return err or RedirectResponse(url, status_code=303)
+
+
+@app.get("/payouts/{member_id}/done")
+def payouts_done(request: Request, member_id: int):
+    url, err = money_call(request, "payout_return_url", member_id)
+    return err or RedirectResponse(url, status_code=303)
 
 
 @app.post("/h/{group_id}/expense")

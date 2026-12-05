@@ -32,6 +32,17 @@
 
 {% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
 
+{# Payouts: can this person receive money at settle-up? #}
+{% if payouts == 'ready' %}
+<div class="notice ok payouts"><span>✓ <strong>Payouts on.</strong> When flatmates settle up, money owed to you goes straight to your account.</span></div>
+{% elif payouts == 'pending' %}
+<div class="notice payouts"><span><strong>Payout setup isn't finished.</strong> Until it is, money owed to you is only an IOU.</span>
+  <a role="button" class="sm" href="/payouts/{{ m }}">Finish setup</a></div>
+{% elif payouts == 'none' %}
+<div class="notice payouts"><span><strong>Get paid back directly.</strong> Connect a bank account once, and settle-ups to you arrive as real money instead of IOUs.</span>
+  <a role="button" class="sm" href="/payouts/{{ m }}">Set up payouts</a></div>
+{% endif %}
+
 <nav class="seg tabs" role="tablist">
   <button type="button" role="tab" data-tab="expenses">Expenses · {{ feed|length }}</button>
   <button type="button" role="tab" data-tab="add">Add</button>
@@ -159,6 +170,7 @@
 </section>
 
 <style>
+  .notice.payouts { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
   .people { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; margin: .75rem 0 0; padding-bottom: .2rem; }
   .people::-webkit-scrollbar { display: none; }
   .person { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .8rem .3rem .3rem; border-radius: 999px;

@@ -236,7 +236,8 @@ def settle(group_id: int) -> int:
         )
         creditor = _member(to_member)
         summary.append({"line_id": line_id, "from": from_member, "to": to_member, "amount_cents": cents})
-        if not creditor["connect_account_id"]:
+        # Only a finished payout setup can receive the Transfer; anything else is an IOU.
+        if payout_status(to_member) != "ready":
             db.execute("UPDATE settlement_lines SET status = 'iou' WHERE id = ?", (line_id,))
             ledger.append("iou", {"settlement_id": settlement_id, "line_id": line_id,
                                   "debtor": from_member, "creditor": to_member, "amount_cents": cents})
@@ -500,3 +501,94 @@ def portal_url(member_id: int) -> str:
     session = stripe.billing_portal.Session.create(customer=member["customer_id"],
                                                    return_url=f"{BASE_URL}/s/{member['group_id']}")
     return session.url
+
+
+# --------------------------------------------------------------------------- Payouts (Stripe Connect onboarding)
+
+# The demo's connected accounts are Accounts v2 (Express dashboard, Italy, "recipient" so they can
+# receive Transfers). New ones are created the same way, through the v2 API on a StripeClient.
+_stripe_client: stripe.StripeClient | None = None
+
+
+def _v2() -> stripe.StripeClient:
+    global _stripe_client
+    if _stripe_client is None:
+        _stripe_client = stripe.StripeClient(config.STRIPE_SECRET_KEY)
+    return _stripe_client
+
+
+def _group_created(group_id: int) -> str:
+    row = db.query_one("SELECT created_at FROM groups WHERE id = ?", (group_id,))
+    return row["created_at"] if row else ""
+
+
+def _member_page(member: dict) -> str:
+    """Where a member lands after onboarding: their group's page, acting as them."""
+    group = db.query_one("SELECT type FROM groups WHERE id = ?", (member["group_id"],))
+    prefix = {"home": "h", "subscription": "s", "table": "t"}.get(group["type"] if group else "", "h")
+    if prefix == "t":
+        return f"{BASE_URL}/"
+    return f"{BASE_URL}/{prefix}/{member['group_id']}?m={member['id']}"
+
+
+def payout_onboarding_url(member_id: int) -> str:
+    """Stripe-hosted form where a member connects a bank account so they can receive money.
+
+    Creates their connected account on first use. Returns the onboarding URL (valid a few minutes;
+    opening /payouts/{id} again makes a fresh one).
+    """
+    member = _member(member_id)
+    account_id = member["connect_account_id"]
+    if not account_id:
+        account = _v2().v2.core.accounts.create(
+            params={
+                "contact_email": member["email"] or f"member{member_id}@example.com",
+                "display_name": member["name"],
+                "dashboard": "express",
+                "identity": {"country": "it"},
+                "defaults": {
+                    "currency": CURRENCY,
+                    "responsibilities": {"fees_collector": "application", "losses_collector": "application"},
+                },
+                "configuration": {"recipient": {"capabilities": {
+                    "stripe_balance": {"stripe_transfers": {"requested": True}}}}},
+                "metadata": _md(member_id=member_id, group_id=member["group_id"]),
+            },
+            options={"idempotency_key": f"account-{member_id}-{_stamp(_group_created(member['group_id']))}"},
+        )
+        account_id = account.id
+        db.execute("UPDATE members SET connect_account_id = ? WHERE id = ?", (account_id, member_id))
+        ledger.append("payouts_started", {"member_id": member_id}, stripe_id=account_id)
+
+    link = _v2().v2.core.account_links.create(params={
+        "account": account_id,
+        "use_case": {"type": "account_onboarding", "account_onboarding": {
+            "collection_options": {"fields": "currently_due"},
+            "refresh_url": f"{BASE_URL}/payouts/{member_id}",
+            "return_url": f"{BASE_URL}/payouts/{member_id}/done",
+        }},
+    })
+    return link.url
+
+
+def payout_status(member_id: int) -> str:
+    """'none' (no account), 'pending' (onboarding not finished) or 'ready' (can receive Transfers)."""
+    member = _member(member_id)
+    if not member["connect_account_id"]:
+        return "none"
+    try:
+        account = _v2().v2.core.accounts.retrieve(member["connect_account_id"],
+                                                  params={"include": ["configuration.recipient"]})
+        caps = account.to_dict()["configuration"]["recipient"]["capabilities"]
+        status = caps["stripe_balance"]["stripe_transfers"]["status"]
+    except (stripe.StripeError, KeyError, TypeError):
+        return "pending"
+    return "ready" if status == "active" else "pending"
+
+
+def payout_return_url(member_id: int) -> str:
+    """After the Stripe form: log it once ready, and send the member back to their group page."""
+    member = _member(member_id)
+    if payout_status(member_id) == "ready":
+        ledger.append("payouts_ready", {"member_id": member_id}, stripe_id=member["connect_account_id"])
+    return _member_page(member)
