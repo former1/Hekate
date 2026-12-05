@@ -59,6 +59,23 @@
       --pico-table-border-color: var(--line); --pico-code-background-color: var(--surface-2); --pico-code-color: var(--ink);
     }
 
+    /* ---------- Paper scope ----------
+       Bills are always printed on white paper, even on the dark theme: the light tokens (and Pico's mapping) are
+       re-declared on every bill surface so everything inside it reads as dark ink on paper. */
+    .hero:not(.ink), .receipt, #guest-items .rows, .table-wrap {
+      --paper: #F5F0E6; --surface: #FFFDF8; --surface-2: #F1EBDF; --ink: #1E1B16; --ink-2: #5C554A; --line: #E4DBCB;
+      --accent: #C2410C; --accent-hover: #9A3412; --accent-ink: #FFFFFF; --accent-tint: #FBE9DF;
+      --ok: #2F6F4E; --ok-tint: #E3F0E8; --warn: #8A5A12; --warn-tint: #F6EBD3; --bad: #9F1239; --bad-tint: #F8E1E7;
+      --av0: #2F6F4E; --av1: #C2410C; --av2: #1F4E79; --av3: #8A5A12; --av4: #5E4B6E;
+      --pico-color: var(--ink); --pico-h1-color: var(--ink); --pico-h2-color: var(--ink); --pico-h3-color: var(--ink);
+      --pico-muted-color: var(--ink-2); --pico-muted-border-color: var(--line); --pico-table-border-color: var(--line);
+      --pico-code-background-color: var(--surface-2); --pico-code-color: var(--ink);
+      --pico-primary: var(--accent); --pico-primary-background: var(--accent); --pico-primary-border: var(--accent);
+      --pico-primary-hover-background: var(--accent-hover); --pico-primary-inverse: var(--accent-ink);
+      --pico-secondary-background: var(--surface-2); --pico-secondary-inverse: var(--ink);
+      color: var(--ink);
+    }
+
     /* ---------- Base ---------- */
     body { background: var(--paper); -webkit-font-smoothing: antialiased; }
     .container { max-width: 760px; }
@@ -209,6 +226,12 @@
       @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
     }
     .htmx-request.row, .htmx-request .row { opacity: .6; }
+    /* The guest's item list is the bill itself: one white slip, dashed lines between items, torn bottom edge */
+    #guest-items .rows { gap: 0; background: var(--surface); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: .8rem .6rem 1.8rem;
+                         box-shadow: var(--e1); -webkit-mask: var(--teeth); mask: var(--teeth); }
+    #guest-items .rows button.row { border: 0; border-bottom: 1px dashed var(--line); border-radius: var(--r-sm); background: transparent; }
+    #guest-items .rows button.row:last-child { border-bottom: 0; }
+    #guest-items .rows button.row.mine { background: var(--accent-tint); }
     .paybar { position: sticky; bottom: 0; z-index: 5; margin: 1.5rem calc(-1 * var(--pico-spacing)) 0;
               padding: .9rem var(--pico-spacing) calc(.9rem + env(safe-area-inset-bottom)); display: flex; align-items: center;
               justify-content: space-between; gap: 1rem; background: var(--surface); border-top: 1px solid var(--line); box-shadow: var(--e2); }
@@ -243,6 +266,38 @@
 
     footer.site { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color: var(--ink-2); font-size: .85rem; }
     footer.site .container { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    /* ---------- Phone app shell (every page except the landing page) ----------
+       One phone-width column, a compact top bar and a bottom tab bar. On a big screen the column sits centred. */
+    body.app { --col: 480px; --tabbar-h: 4.1rem; }
+    body.app header.top { max-width: var(--col); margin-inline: auto; }
+    body.app header.top nav { max-width: none; }
+    body.app main.container { max-width: var(--col); padding-bottom: 1.5rem; }
+    body.app footer.site { max-width: var(--col); margin-inline: auto; border-top: 0; text-align: center;
+                           padding: .5rem var(--pico-spacing) calc(var(--tabbar-h) + 1.5rem + env(safe-area-inset-bottom)); }
+    body.app footer.site .container { justify-content: center; padding: 0; }
+    body.app .grid-2 { grid-template-columns: 1fr; }
+    body.app .modes { grid-template-columns: 1fr; }
+    body.app .paybar { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); margin-inline: calc(-1 * var(--pico-spacing));
+                       border-radius: 0; border-inline: 0; }
+    @media (min-width: 560px) {
+      body.app { background: #0B0A08; }
+      body.app header.top, body.app main.container, body.app footer.site { background: var(--paper);
+                                                                           border-inline: 1px solid var(--line); }
+      body.app main.container { min-height: calc(100dvh - 7rem); }
+    }
+    .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0 auto; max-width: var(--col);
+              display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 0 env(safe-area-inset-bottom);
+              background: var(--paper); border-top: 1px solid var(--line); }
+    @media (min-width: 560px) { .tabbar { border-inline: 1px solid var(--line); } }
+    .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; height: var(--tabbar-h);
+                color: var(--ink-2); text-decoration: none; font-size: .7rem; font-weight: 600; letter-spacing: .01em; }
+    .tabbar a svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round;
+                    stroke-linejoin: round; }
+    .tabbar a[aria-current=page] { color: var(--accent); }
+    .tabbar a[aria-current=page]::before { content: ""; position: absolute; top: 0; width: 2rem; height: 2px; background: var(--accent);
+                                           border-radius: 0 0 2px 2px; }
+    .tabbar a { position: relative; }
+    .tabbar a:focus-visible { outline-offset: -4px; }
     .skip { position: absolute; left: -9999px; top: .5rem; z-index: 50; background: var(--ink); color: var(--paper); padding: .5rem .8rem;
             border-radius: var(--r-sm); }
     .skip:focus { left: .5rem; }
@@ -250,18 +305,21 @@
   </style>
   {% block head %}{% endblock %}
 </head>
-<body>
+{% set is_app = self.main_class()|trim != 'landing' %}
+<body class="{{ 'app' if is_app else 'site' }}">
   {% set path = request.url.path if request else '' %}
   <a href="#main" class="skip">Skip to content</a>
   <header class="container top">
-    <nav aria-label="Main">
+    <nav aria-label="{{ 'Top' if is_app else 'Main' }}">
       <ul><li><a href="/" class="brand"><span class="brand-mark" aria-hidden="true">÷</span><strong>Shared Costs</strong></a></li></ul>
+      {% if not is_app %}
       <ul>
-        <li><a href="/t/new" {% if path.startswith('/t') %}aria-current="page"{% endif %}>Table</a></li>
-        <li><a href="/h/" {% if path.startswith('/h') %}aria-current="page"{% endif %}>Home</a></li>
-        <li><a href="/s/" {% if path.startswith('/s') %}aria-current="page"{% endif %}>Subscriptions</a></li>
-        <li><a href="/ledger" {% if path.startswith('/ledger') %}aria-current="page"{% endif %}>Ledger</a></li>
+        <li><a href="/t/new">Table</a></li>
+        <li><a href="/h/">Home</a></li>
+        <li><a href="/s/">Subscriptions</a></li>
+        <li><a href="/ledger">Ledger</a></li>
       </ul>
+      {% endif %}
     </nav>
   </header>
   <main id="main" class="{% block main_class %}container{% endblock %}">
@@ -279,5 +337,17 @@
   <footer class="site"><div class="container"><span>Shared Costs · built at Hack the Transaction, Milano</span>
     <span>Payments run in Stripe test mode. No real money moves.</span></div></footer>
   {% endblock %}
+  {% if is_app %}
+  <nav class="tabbar" aria-label="Main">
+    <a href="/t/new" {% if path.startswith('/t') %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Table</a>
+    <a href="/h/" {% if path.startswith('/h') %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>Home</a>
+    <a href="/s/" {% if path.startswith('/s') %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg>Subscriptions</a>
+    <a href="/ledger" {% if path.startswith('/ledger') %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>Ledger</a>
+  </nav>
+  {% endif %}
 </body>
 </html>

@@ -64,7 +64,15 @@ Semantic states always pair colour with a word or symbol (✓, ✗, "pending").
   - `e0`: 1px `--line` border, no shadow (default for everything).
   - `e1`: `0 1px 0 var(--line), 0 6px 16px rgba(30,27,22,.06)` (cards that float over paper).
   - `e2`: `0 14px 36px rgba(30,27,22,.14)` (sticky pay bar, the landing receipt).
-- **Receipt edge:** zig-zag mask (14px teeth) on `.receipt` / `.hero` only.
+- **Receipt edge:** zig-zag mask (14px teeth) on `.receipt` / `.hero` and the guest's item list.
+- **Bills are white paper on every theme.** `.hero`, `.receipt`, the guest item list and item tables re-declare the light
+  tokens, so a bill reads as dark ink on a white slip even on the dark app.
+
+## App shell
+
+Every page except the landing page is a phone app: one 480px column, a compact top bar and a fixed bottom tab bar
+(Table, Home, Subscriptions, Ledger) with line icons. On wider screens the column stays centred on a darker backdrop.
+The sticky pay bar sits just above the tab bar.
 
 ## Components
 
