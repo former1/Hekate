@@ -1,0 +1,20 @@
+<div id="guest-items">
+  {% for item in items %}
+    {% set mine = member.id in item.claimer_ids %}
+    <button class="{{ '' if mine else 'outline' }}" style="width:100%; text-align:left; margin-bottom:.5rem"
+            hx-post="/t/{{ bill.id }}/claim/{{ item.id }}?m={{ member.id }}" hx-target="#guest-items" hx-swap="outerHTML"
+            {% if bill.status == 'closed' or (payment and payment.status in ('paid', 'captured')) %}disabled{% endif %}>
+      {{ '✓ ' if mine }}{{ item.name }} · {{ item.price_cents|eur }}
+      {% if item.claimers %}<br><small>{{ item.claimers|map(attribute='name')|join(', ') }}</small>{% endif %}
+    </button>
+  {% endfor %}
+  <article>
+    <h2>Your share: {{ share|eur }}</h2>
+    {% if payment and payment.status in ('paid', 'captured') %}
+      <p><mark>Paid ✓</mark></p>
+    {% elif share > 0 and bill.status != 'closed' %}
+      <form method="post" action="/t/{{ bill.id }}/pay?m={{ member.id }}"><button type="submit">Pay my share</button></form>
+      {% if payment %}<p><small>Last payment: {{ payment.status }}</small></p>{% endif %}
+    {% endif %}
+  </article>
+</div>

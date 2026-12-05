@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ bill.name }} · Host{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>{{ bill.name }}</h1>
+  <p>Host view · subtotal {{ subtotal|eur }} · tip {{ bill.tip_pct }} % · status {{ bill.status }}</p>
+</hgroup>
+
+<div class="grid">
+  <article style="text-align:center">
+    <img src="{{ qr }}" alt="QR code for the guest page" style="max-width: 240px; width: 100%">
+    <p><small><a href="{{ guest_url }}">{{ guest_url }}</a></small></p>
+    <p><a href="/t/{{ bill.id }}?m={{ bill.host_member_id }}">Claim my own items</a></p>
+  </article>
+  <article>
+    <div hx-get="/t/{{ bill.id }}/progress" hx-trigger="every 2s" hx-swap="innerHTML">
+      {% include "partials/progress.html" %}
+    </div>
+    {% if bill.status != 'closed' %}
+    <form method="post" action="/t/{{ bill.id }}/hold"><button type="submit">Hold the bill</button></form>
+    <form method="post" action="/t/{{ bill.id }}/leftovers"><button type="submit" class="secondary">Split leftovers</button></form>
+    <form method="post" action="/t/{{ bill.id }}/close"><button type="submit" class="contrast">Close bill</button></form>
+    {% endif %}
+  </article>
+</div>
+
+<div hx-get="/t/{{ bill.id }}/host?partial=items" hx-trigger="every 2s" hx-swap="innerHTML">
+  {% include "partials/host_items.html" %}
+</div>
+{% endblock %}

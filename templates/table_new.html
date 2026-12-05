@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}New bill · Shared Costs{% endblock %}
+{% block content %}
+<h1>New table bill</h1>
+{% if error %}<article><mark>{{ error }}</mark></article>{% endif %}
+<form method="post" action="/t/new" enctype="multipart/form-data">
+  <label>Bill name
+    <input name="bill_name" required placeholder="Friday dinner" value="{{ form.bill_name or '' }}">
+  </label>
+  <label>Your name (host)
+    <input name="host_name" required placeholder="Omer" value="{{ form.host_name or '' }}">
+  </label>
+  <fieldset>
+    <legend>Tip</legend>
+    {% for pct in [0, 5, 10] %}
+    <label><input type="radio" name="tip_pct" value="{{ pct }}" {% if (form.tip_pct or 0) == pct %}checked{% endif %}> {{ pct }} %</label>
+    {% endfor %}
+  </fieldset>
+  <label>Items, one per line
+    <textarea name="items_text" rows="8" placeholder="Pizza Margherita, 9.50&#10;Birra Moretti, 5.00">{{ form.items_text or '' }}</textarea>
+  </label>
+  <label>…or a receipt photo (Claude reads it)
+    <input type="file" name="receipt" accept="image/*" capture="environment">
+  </label>
+  <button type="submit">Create bill</button>
+</form>
+{% endblock %}

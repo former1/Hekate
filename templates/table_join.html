@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ bill.name }} · Join{% endblock %}
+{% block content %}
+<h1>{{ bill.name }}</h1>
+{% if bill.status == 'closed' %}
+<p>This bill is closed.</p>
+{% else %}
+<form method="post" action="/t/{{ bill.id }}/join">
+  <label>Your name <input name="name" required autofocus placeholder="Sara"></label>
+  <button type="submit">Join the table</button>
+</form>
+{% endif %}
+{% endblock %}

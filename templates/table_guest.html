@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ bill.name }} · {{ member.name }}{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>{{ bill.name }}</h1>
+  <p>Hi {{ member.name }}, tap what you had.</p>
+</hgroup>
+{% include "partials/guest_items.html" %}
+{% endblock %}

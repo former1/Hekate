@@ -1,10 +1,22 @@
+import logging
+import os
+import re
 from contextlib import asynccontextmanager
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app import db
+from app import db, qr, receipts, splits
+
+load_dotenv()
+log = logging.getLogger(__name__)
+
+BASE_URL = os.getenv("BASE_URL", "http://localhost:8000").rstrip("/")
+RESTAURANT_ACCOUNT = os.getenv("RESTAURANT_ACCOUNT", "")
 
 
 @asynccontextmanager
@@ -22,8 +34,272 @@ except ImportError:
     pass
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+templates.env.filters["eur"] = lambda cents: f"EUR {(cents or 0) / 100:.2f}"
 
+
+# ---------------------------------------------------------------- helpers
+
+def ledger_append(entry_type: str, payload: dict, stripe_id: str | None = None) -> None:
+    """ledger.append is Omer's. Until it lands, log instead of failing the page."""
+    try:
+        from app import ledger
+        ledger.append(entry_type, payload, stripe_id)
+    except Exception as exc:
+        log.warning("ledger.append(%s) skipped: %s", entry_type, exc)
+
+
+def money_call(request: Request, fn_name: str, *args, **kwargs):
+    """Call money.<fn_name>. Returns (result, None) or (None, error HTMLResponse)."""
+    try:
+        from app import money
+        return getattr(money, fn_name)(*args, **kwargs), None
+    except Exception as exc:
+        log.exception("money.%s failed", fn_name)
+        resp = templates.TemplateResponse(
+            request, "error.html",
+            {"title": f"money.{fn_name} failed", "error": f"{type(exc).__name__}: {exc}",
+             "back": request.headers.get("referer", "/")},
+            status_code=500,
+        )
+        return None, resp
+
+
+ITEM_LINE = re.compile(r"^(?P<name>.+?)\s*[,;]\s*(?:EUR|€)?\s*(?P<price>\d+(?:[.,]\d{1,2})?)\s*(?:EUR|€)?$", re.I)
+
+
+def parse_items_text(text: str) -> list[dict]:
+    """'Pizza Margherita, 9.50' one per line -> [{"name", "price_cents"}]."""
+    items = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        m = ITEM_LINE.match(line)
+        if not m:
+            raise ValueError(f"Can't read line: {line!r}. Use 'Name, 9.50'.")
+        try:
+            cents = int((Decimal(m["price"].replace(",", ".")) * 100).quantize(Decimal(1)))
+        except InvalidOperation:
+            raise ValueError(f"Bad price on line: {line!r}")
+        items.append({"name": m["name"].strip(), "price_cents": cents})
+    return items
+
+
+def get_bill(bill_id: int) -> dict:
+    bill = db.query_one(
+        "SELECT b.*, g.name AS name FROM bills b JOIN groups g ON g.id = b.group_id WHERE b.id = ?", (bill_id,)
+    )
+    if bill is None:
+        raise HTTPException(404, "Bill not found")
+    return bill
+
+
+def get_member(bill: dict, member_id: int | None) -> dict | None:
+    if member_id is None:
+        return None
+    return db.query_one("SELECT * FROM members WHERE id = ? AND group_id = ?", (member_id, bill["group_id"]))
+
+
+def items_with_claims(bill_id: int) -> list[dict]:
+    items = db.query("SELECT * FROM items WHERE bill_id = ? ORDER BY id", (bill_id,))
+    rows = db.query(
+        "SELECT c.item_id, m.id AS member_id, m.name FROM claims c JOIN members m ON m.id = c.member_id "
+        "JOIN items i ON i.id = c.item_id WHERE i.bill_id = ? ORDER BY m.id",
+        (bill_id,),
+    )
+    for item in items:
+        item["claimers"] = [r for r in rows if r["item_id"] == item["id"]]
+        item["claimer_ids"] = {r["member_id"] for r in item["claimers"]}
+    return items
+
+
+def share_payment(bill_id: int, member_id: int) -> dict | None:
+    return db.query_one(
+        "SELECT * FROM payments WHERE bill_id = ? AND member_id = ? AND kind = 'share' ORDER BY id DESC LIMIT 1",
+        (bill_id, member_id),
+    )
+
+
+def progress_context(bill_id: int) -> dict:
+    total = splits.bill_total(bill_id)
+    paid_rows = db.query(
+        "SELECT p.*, m.name FROM payments p LEFT JOIN members m ON m.id = p.member_id "
+        "WHERE p.bill_id = ? AND p.kind = 'share' AND p.status IN ('paid', 'captured') ORDER BY p.id",
+        (bill_id,),
+    )
+    paid = sum(p["amount_cents"] for p in paid_rows)
+    hold = db.query_one(
+        "SELECT * FROM payments WHERE bill_id = ? AND kind = 'hold' ORDER BY id DESC LIMIT 1", (bill_id,)
+    )
+    return {
+        "total": total, "paid": paid, "paid_rows": paid_rows, "hold": hold,
+        "pct": min(100, round(100 * paid / total)) if total else 0,
+    }
+
+
+def guest_items_context(bill: dict, member: dict) -> dict:
+    shares = splits.split_bill(bill["id"])
+    return {
+        "bill": bill, "member": member, "items": items_with_claims(bill["id"]),
+        "share": shares.get(member["id"], 0), "payment": share_payment(bill["id"], member["id"]),
+    }
+
+
+# ---------------------------------------------------------------- dashboard
 
 @app.get("/")
 def dashboard(request: Request):
     return templates.TemplateResponse(request, "dashboard.html", {})
+
+
+# ---------------------------------------------------------------- Table: host
+
+@app.get("/t/new")
+def table_new_form(request: Request):
+    return templates.TemplateResponse(request, "table_new.html", {"form": {}, "error": None})
+
+
+@app.post("/t/new")
+async def table_new(
+    request: Request,
+    bill_name: str = Form(...),
+    host_name: str = Form(...),
+    tip_pct: int = Form(0),
+    items_text: str = Form(""),
+    receipt: UploadFile | None = File(None),
+):
+    form = {"bill_name": bill_name, "host_name": host_name, "tip_pct": tip_pct, "items_text": items_text}
+    try:
+        if tip_pct not in (0, 5, 10):
+            raise ValueError("Tip must be 0, 5 or 10 %.")
+        image = await receipt.read() if receipt and receipt.filename else b""
+        if image:
+            items = receipts.parse_receipt(image, receipt.content_type or "image/jpeg")
+        else:
+            items = parse_items_text(items_text)
+        if not items:
+            raise ValueError("Add at least one item or upload a receipt photo.")
+    except ValueError as exc:
+        return templates.TemplateResponse(request, "table_new.html", {"form": form, "error": str(exc)}, status_code=400)
+
+    group_id = db.execute("INSERT INTO groups (name, type) VALUES (?, 'table')", (bill_name.strip(),))
+    host_id = db.execute(
+        "INSERT INTO members (group_id, name, role) VALUES (?, ?, 'owner')", (group_id, host_name.strip())
+    )
+    bill_id = db.execute(
+        "INSERT INTO bills (group_id, host_member_id, restaurant_account_id, tip_pct) VALUES (?, ?, ?, ?)",
+        (group_id, host_id, RESTAURANT_ACCOUNT, tip_pct),
+    )
+    for item in items:
+        db.execute("INSERT INTO items (bill_id, name, price_cents) VALUES (?, ?, ?)",
+                   (bill_id, item["name"], item["price_cents"]))
+    ledger_append("bill_created", {
+        "group_id": group_id, "bill_id": bill_id, "host_member_id": host_id, "tip_pct": tip_pct,
+        "items": items, "source": "receipt" if image else "manual",
+    })
+    return RedirectResponse(f"/t/{bill_id}/host", status_code=303)
+
+
+@app.get("/t/{bill_id}/host")
+def table_host(request: Request, bill_id: int, partial: str | None = None):
+    bill = get_bill(bill_id)
+    ctx = {"bill": bill, "items": items_with_claims(bill_id), "unclaimed": splits.unclaimed_items(bill_id)}
+    if partial == "items":
+        return templates.TemplateResponse(request, "partials/host_items.html", ctx)
+    guest_url = f"{BASE_URL}/t/{bill_id}"
+    ctx.update({
+        "guest_url": guest_url, "qr": qr.qr_data_uri(guest_url),
+        "progress": progress_context(bill_id), "subtotal": splits.bill_subtotal(bill_id),
+    })
+    return templates.TemplateResponse(request, "table_host.html", ctx)
+
+
+@app.post("/t/{bill_id}/hold")
+def table_hold(request: Request, bill_id: int):
+    get_bill(bill_id)
+    url, err = money_call(request, "start_hold", bill_id)
+    return err or RedirectResponse(url, status_code=303)
+
+
+@app.post("/t/{bill_id}/leftovers")
+def table_leftovers(bill_id: int):
+    get_bill(bill_id)
+    unclaimed = [i["id"] for i in splits.unclaimed_items(bill_id)]
+    splits.split_leftovers_evenly(bill_id)
+    ledger_append("leftovers_split", {"bill_id": bill_id, "item_ids": unclaimed})
+    return RedirectResponse(f"/t/{bill_id}/host", status_code=303)
+
+
+@app.post("/t/{bill_id}/close")
+def table_close(request: Request, bill_id: int):
+    bill = get_bill(bill_id)
+    captured, err = money_call(request, "capture_remainder", bill_id)
+    if err:
+        return err
+    db.execute("UPDATE bills SET status = 'closed' WHERE id = ?", (bill_id,))
+    ledger_append("bill_closed", {"bill_id": bill_id, "captured_cents": captured})
+    host = db.query_one("SELECT * FROM members WHERE id = ?", (bill["host_member_id"],))
+    names = {m["id"]: m["name"] for m in db.query("SELECT id, name FROM members WHERE group_id = ?", (bill["group_id"],))}
+    paid = {r["member_id"] for r in db.query(
+        "SELECT member_id FROM payments WHERE bill_id = ? AND kind = 'share' AND status IN ('paid', 'captured')",
+        (bill_id,))}
+    ious = [
+        {"name": names.get(m, f"#{m}"), "cents": c}
+        for m, c in splits.split_bill(bill_id).items()
+        if m not in paid and m != bill["host_member_id"] and c > 0
+    ]
+    return templates.TemplateResponse(request, "table_closed.html",
+                                      {"bill": bill, "host": host, "captured": captured, "ious": ious})
+
+
+@app.get("/t/{bill_id}/progress", response_class=HTMLResponse)
+def table_progress(request: Request, bill_id: int):
+    bill = get_bill(bill_id)
+    return templates.TemplateResponse(request, "partials/progress.html", {"bill": bill, "progress": progress_context(bill_id)})
+
+
+# ---------------------------------------------------------------- Table: guests
+
+@app.get("/t/{bill_id}")
+def table_guest(request: Request, bill_id: int, m: int | None = None):
+    bill = get_bill(bill_id)
+    member = get_member(bill, m)
+    if member is None:
+        return templates.TemplateResponse(request, "table_join.html", {"bill": bill})
+    return templates.TemplateResponse(request, "table_guest.html", guest_items_context(bill, member))
+
+
+@app.post("/t/{bill_id}/join")
+def table_join(bill_id: int, name: str = Form(...)):
+    bill = get_bill(bill_id)
+    member_id = db.execute("INSERT INTO members (group_id, name) VALUES (?, ?)", (bill["group_id"], name.strip()))
+    ledger_append("member_joined", {"group_id": bill["group_id"], "bill_id": bill_id, "member_id": member_id})
+    return RedirectResponse(f"/t/{bill_id}?m={member_id}", status_code=303)
+
+
+@app.post("/t/{bill_id}/claim/{item_id}", response_class=HTMLResponse)
+def table_claim(request: Request, bill_id: int, item_id: int, m: int):
+    bill = get_bill(bill_id)
+    member = get_member(bill, m)
+    item = db.query_one("SELECT * FROM items WHERE id = ? AND bill_id = ?", (item_id, bill_id))
+    if member is None or item is None:
+        raise HTTPException(404, "Unknown member or item")
+    if bill["status"] == "closed":
+        raise HTTPException(409, "Bill is closed")
+    existing = db.query_one("SELECT id FROM claims WHERE item_id = ? AND member_id = ?", (item_id, m))
+    if existing:
+        db.execute("DELETE FROM claims WHERE id = ?", (existing["id"],))
+        ledger_append("item_unclaimed", {"bill_id": bill_id, "item_id": item_id, "member_id": m})
+    else:
+        db.execute("INSERT INTO claims (item_id, member_id) VALUES (?, ?)", (item_id, m))
+        ledger_append("item_claimed", {"bill_id": bill_id, "item_id": item_id, "member_id": m})
+    return templates.TemplateResponse(request, "partials/guest_items.html", guest_items_context(bill, member))
+
+
+@app.post("/t/{bill_id}/pay")
+def table_pay(request: Request, bill_id: int, m: int):
+    bill = get_bill(bill_id)
+    if get_member(bill, m) is None:
+        raise HTTPException(404, "Unknown member")
+    url, err = money_call(request, "create_share_checkout", bill_id, m)
+    return err or RedirectResponse(url, status_code=303)

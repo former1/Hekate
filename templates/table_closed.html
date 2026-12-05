@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ bill.name }} · Closed{% endblock %}
+{% block content %}
+<h1>{{ bill.name }} is closed</h1>
+<p>Captured from {{ host.name }}'s hold: <strong>{{ (captured or 0)|eur }}</strong>. The rest of the hold is released.</p>
+{% if ious %}
+<h3>IOUs</h3>
+<ul>{% for i in ious %}<li>{{ i.name }} owes {{ host.name }} {{ i.cents|eur }}</li>{% endfor %}</ul>
+{% else %}<p>Everyone paid their share.</p>{% endif %}
+<p><a href="/t/{{ bill.id }}/host">Back to the bill</a></p>
+{% endblock %}
