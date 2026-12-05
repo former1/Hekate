@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{% block title %}Shared Costs{% endblock %}</title>
+  <title>{% block title %}Hekate{% endblock %}</title>
   <meta name="description" content="Split the restaurant bill, the flat's shopping and the family plan. Everyone pays exactly their share.">
   <meta name="theme-color" content="#25272C">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -77,7 +77,10 @@
     }
 
     /* ---------- Base ---------- */
-    body { background: var(--paper); -webkit-font-smoothing: antialiased; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body { background: var(--paper); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+    /* iOS zooms into any field under 16px when it gets focus, and stays zoomed: keep fields at 16px */
+    input, select, textarea { font-size: 16px !important; }
     .container { max-width: 760px; }
     .container.wide { max-width: 1120px; }
     h1, h2, .display { font-family: var(--serif); font-weight: 600; font-variation-settings: "SOFT" 50; letter-spacing: -.015em; }
@@ -263,12 +266,24 @@
     a.mode small { color: var(--ink-2); display: block; margin-top: .1rem; }
     .mode-icon { width: 2.6rem; height: 2.6rem; border-radius: var(--r-md); display: grid; place-items: center; font-size: 1.25rem; background: var(--surface-2); }
     .chev { font-size: 1.4rem; color: var(--ink-2); }
+    /* Tappable list rows (start page, bill list): icon, two lines of text, something on the right */
+    .rowlist { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+    a.rowlink { display: flex; align-items: center; gap: .85rem; margin: 0; padding: .85rem 1rem; color: var(--ink); text-decoration: none; }
+    a.rowlink:hover { border-color: var(--ink-2); }
+    a.rowlink .grow { flex: 1; min-width: 0; }
+    a.rowlink strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    a.rowlink small { display: block; color: var(--ink-2); margin-top: .1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    a.rowlink .end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; font-family: var(--mono); font-size: .9rem; }
+    a.rowlink .mode-icon { flex: none; }
 
     footer.site { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color: var(--ink-2); font-size: .85rem; }
     footer.site .container { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
     /* ---------- Phone app shell (every page except the landing page) ----------
        One phone-width column, a compact top bar and a bottom tab bar. On a big screen the column sits centred. */
-    body.app { --col: 480px; --tabbar-h: 4.1rem; }
+    body.app { --col: 480px; --tabbar-h: 4.1rem; overflow-x: hidden;
+               --pad-l: max(var(--pico-spacing), env(safe-area-inset-left)); --pad-r: max(var(--pico-spacing), env(safe-area-inset-right)); }
+    body.app header.top { padding-top: env(safe-area-inset-top); }
+    body.app header.top nav, body.app main.container { padding-left: var(--pad-l); padding-right: var(--pad-r); }
     body.app header.top { max-width: var(--col); margin-inline: auto; }
     body.app header.top nav { max-width: none; }
     body.app main.container { max-width: var(--col); padding-bottom: 1.5rem; }
@@ -279,7 +294,7 @@
     body.app .modes { grid-template-columns: 1fr; }
     body.app .paybar { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); margin-inline: calc(-1 * var(--pico-spacing));
                        border-radius: 0; border-inline: 0; }
-    @media (min-width: 560px) {
+    @media (min-width: 560px) and (hover: hover) and (pointer: fine) {
       body.app { background: #1C1E22; }
       body.app header.top, body.app main.container, body.app footer.site { background: var(--paper);
                                                                            border-inline: 1px solid var(--line); }
@@ -288,7 +303,7 @@
     .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0 auto; max-width: var(--col);
               display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 0 env(safe-area-inset-bottom);
               background: var(--paper); border-top: 1px solid var(--line); }
-    @media (min-width: 560px) { .tabbar { border-inline: 1px solid var(--line); } }
+    @media (min-width: 560px) and (hover: hover) and (pointer: fine) { .tabbar { border-inline: 1px solid var(--line); } }
     .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; height: var(--tabbar-h);
                 color: var(--ink-2); text-decoration: none; font-size: .7rem; font-weight: 600; letter-spacing: .01em; }
     .tabbar a svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round;
@@ -298,6 +313,7 @@
                                            border-radius: 0 0 2px 2px; }
     .tabbar a { position: relative; }
     .tabbar a:focus-visible { outline-offset: -4px; }
+    @media (orientation: landscape) and (max-height: 500px) { body.app { --tabbar-h: 3.2rem; } .tabbar a svg { width: 1.2rem; height: 1.2rem; } }
     .skip { position: absolute; left: -9999px; top: .5rem; z-index: 50; background: var(--ink); color: var(--paper); padding: .5rem .8rem;
             border-radius: var(--r-sm); }
     .skip:focus { left: .5rem; }
@@ -311,10 +327,10 @@
   <a href="#main" class="skip">Skip to content</a>
   <header class="container top">
     <nav aria-label="{{ 'Top' if is_app else 'Main' }}">
-      <ul><li><a href="/" class="brand"><span class="brand-mark" aria-hidden="true">÷</span><strong>Shared Costs</strong></a></li></ul>
+      <ul><li><a href="/" class="brand"><span class="brand-mark" aria-hidden="true">÷</span><strong>Hekate</strong></a></li></ul>
       {% if not is_app %}
       <ul>
-        <li><a href="/t/new">Table</a></li>
+        <li><a href="/t/">Table</a></li>
         <li><a href="/h/">Home</a></li>
         <li><a href="/s/">Subscriptions</a></li>
         <li><a href="/ledger">Ledger</a></li>
@@ -334,12 +350,12 @@
     {% block content %}{% endblock %}
   </main>
   {% block footer %}
-  <footer class="site"><div class="container"><span>Shared Costs · built at Hack the Transaction, Milano</span>
+  <footer class="site"><div class="container"><span>Hekate · built at Hack the Transaction, Milano</span>
     <span>Payments run in Stripe test mode. No real money moves.</span></div></footer>
   {% endblock %}
   {% if is_app %}
   <nav class="tabbar" aria-label="Main">
-    <a href="/t/new" {% if path.startswith('/t') %}aria-current="page"{% endif %}>
+    <a href="/t/" {% if path.startswith('/t') %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Table</a>
     <a href="/h/" {% if path.startswith('/h') %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>Home</a>

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Bills · Hekate{% endblock %}
+{% block crumbs %}<li>Table</li>{% endblock %}
+{% block content %}
+<div class="eyebrow">Table</div>
+<h1>Bills</h1>
+<p class="sub">Split a restaurant bill: everyone taps what they had and pays their part.</p>
+
+<a role="button" class="new-bill" href="/t/new">＋ New bill</a>
+
+{% if bills %}
+<h2>Earlier bills</h2>
+<div class="rowlist">
+  {% for b in bills %}
+  <a class="rowlink card" href="/t/{{ b.id }}/host">
+    <span class="mode-icon" aria-hidden="true">🧾</span>
+    <span class="grow">
+      <strong>{{ b.name }}</strong>
+      <small>{% if b.host %}{{ b.host }} hosted · {% endif %}{{ b.item_count }} item{{ '' if b.item_count == 1 else 's' }}{% if b.day %} · {{ b.day }}{% endif %}</small>
+    </span>
+    <span class="end">
+      <span class="money">{{ b.total|eur }}</span>
+      <span class="tag {{ 'ok' if b.status == 'closed' else 'info' }}">{{ 'Closed' if b.status == 'closed' else 'Open' }}</span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty" style="margin-top:1.5rem">No bills yet. Start one above.</div>
+{% endif %}
+<style>
+  .new-bill { display: block; width: 100%; margin: 1.25rem 0 0; }
+</style>
+{% endblock %}

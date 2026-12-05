@@ -1,4 +1,4 @@
-# Shared Costs
+# Hekate
 
 **Splitting and settling shared costs, easier and safer.**
 

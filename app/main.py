@@ -2,6 +2,7 @@ import logging
 import os
 import re
 from contextlib import asynccontextmanager
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import urlencode
@@ -184,6 +185,26 @@ def about(request: Request):
 
 
 # ---------------------------------------------------------------- Table: host
+
+@app.get("/t/")
+@app.get("/t")
+def table_index(request: Request):
+    # The Table tab: every bill so far, newest first, with "New bill" on top.
+    bills = db.query(
+        "SELECT b.id, b.status, b.tip_pct, g.name, g.created_at, h.name AS host, "
+        "COUNT(i.id) AS item_count, COALESCE(SUM(i.price_cents), 0) AS subtotal "
+        "FROM bills b JOIN groups g ON g.id = b.group_id "
+        "LEFT JOIN members h ON h.id = b.host_member_id LEFT JOIN items i ON i.bill_id = b.id "
+        "GROUP BY b.id ORDER BY b.id DESC")
+    for b in bills:
+        b["total"] = b["subtotal"] + round(b["subtotal"] * b["tip_pct"] / 100)
+        try:
+            d = datetime.strptime((b["created_at"] or "")[:10], "%Y-%m-%d")
+            b["day"] = f"{d.day} {d:%b}"
+        except ValueError:
+            b["day"] = ""
+    return templates.TemplateResponse(request, "table_index.html", {"bills": bills})
+
 
 @app.get("/t/new")
 def table_new_form(request: Request):
