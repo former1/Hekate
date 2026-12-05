@@ -1,27 +1,25 @@
 {% extends "base.html" %}
+{% block crumbs_wrap %}{% endblock %}
 {% block content %}
-<hgroup>
-  <h1>Shared Costs</h1>
-  <p>Splitting and settling shared costs, easier and safer.</p>
-</hgroup>
-<div class="grid">
-  <article>
-    <header><strong>🍕 Table</strong></header>
-    Scan a QR code, tap what you had, pay your share. The host's card holds the full bill.
-    <footer>
-      {% if bill %}<a href="/t/{{ bill.id }}/host">{{ bill.name }}</a> · {% endif %}<a href="/t/new">New bill</a>
-    </footer>
-  </article>
-  <article>
-    <header><strong>🏠 Home</strong></header>
-    Receipts, Verified purchases, a 48-hour agree/dispute window, settle up in at most n-1 transfers.
-    <footer>{% if home %}<a href="/h/{{ home.id }}">{{ home.name }}</a>{% else %}<a href="/h/">Create a home group</a>{% endif %}</footer>
-  </article>
-  <article>
-    <header><strong>📺 Subscriptions</strong></header>
-    Everyone pays their share of the family plan automatically, 3 days before renewal.
-    <footer>{% if subs %}<a href="/s/{{ subs.id }}">{{ subs.name }}</a>{% else %}<a href="/s/">Create a group</a>{% endif %}</footer>
-  </article>
-</div>
-<p><a href="/ledger">Audit ledger →</a></p>
+<h1>Shared Costs</h1>
+<p class="sub">Split and settle shared costs. Pick what you're doing:</p>
+
+<h2>Table</h2>
+<p>A group at a restaurant: tap what you had and pay your share.</p>
+<p>
+  {% if bill %}<a href="/t/{{ bill.id }}/host">Open {{ bill.name }}</a> · {% endif %}
+  <a href="/t/new">Start a new bill</a>
+</p>
+
+<h2>Home</h2>
+<p>Flatmates: add expenses, agree on them, settle up.</p>
+<p>{% if home %}<a href="/h/{{ home.id }}">Open {{ home.name }}</a> · {% endif %}<a href="/h/">All home groups</a></p>
+
+<h2>Subscriptions</h2>
+<p>One person pays a family plan; everyone else pays their share automatically.</p>
+<p>{% if subs %}<a href="/s/{{ subs.id }}">Open {{ subs.name }}</a> · {% endif %}<a href="/s/">All subscription groups</a></p>
+
+<h2>Ledger</h2>
+<p>Every payment and change, in a log nobody can quietly edit.</p>
+<p><a href="/ledger">Open the ledger</a></p>
 {% endblock %}

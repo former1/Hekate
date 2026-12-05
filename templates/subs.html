@@ -1,38 +1,34 @@
 {% extends "base.html" %}
 {% block title %}{{ group.name }} · Subscriptions{% endblock %}
+{% block crumbs %}<li><a href="/s/">Subscriptions</a></li><li>{{ group.name }}</li>{% endblock %}
 {% block content %}
-<hgroup>
-  <h1>{{ group.name }}</h1>
-  <p>{{ owner.name if owner else 'No owner' }} pays the plans; everyone is charged their share 3 days before renewal.</p>
-</hgroup>
-{% if error %}<article><mark>{{ error }}</mark></article>{% endif %}
-{% if joined %}<article><mark>Thanks! Your subscription shows as active once Stripe confirms it.</mark></article>{% endif %}
+<h1>{{ group.name }}</h1>
+<p class="sub">{{ owner.name if owner else 'Nobody' }} pays the plans. Everyone else is charged their share 3 days before each renewal.</p>
+{% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
+{% if joined %}<div class="notice ok">Thanks! Your status turns active once Stripe confirms the payment.</div>{% endif %}
 
 <div hx-get="/s/{{ group.id }}/services" hx-trigger="every 2s" hx-swap="innerHTML">
   {% include "partials/services.html" %}
 </div>
 
-<p><small>Use <code>4000 0000 0000 0341</code> to simulate a card that fails on renewal, <code>4242 4242 4242 4242</code> for one that works.</small></p>
+<p><small>Test cards: <code>4242 4242 4242 4242</code> works, <code>4000 0000 0000 0341</code> fails on renewal.</small></p>
 
-<div class="grid">
-  <article>
-    <header><strong>Add service</strong></header>
-    <form method="post" action="/s/{{ group.id }}/service">
-      <input name="name" required placeholder="Spotify Family">
-      <input name="total" required inputmode="decimal" placeholder="Monthly total, e.g. 17.99">
-      <div class="grid">
-        <label>Seats <input type="number" name="seats" min="2" max="20" value="6" required></label>
-        <label>Renews on day <input type="number" name="renews_day" min="1" max="28" value="5" required></label>
-      </div>
-      <button type="submit">Create service</button>
-    </form>
-  </article>
-  <article>
-    <header><strong>Demo</strong></header>
-    <form method="post" action="/s/{{ group.id }}/advance">
-      <button type="submit" class="secondary outline">⏩ Fast-forward 1 month</button>
-    </form>
-    <p><small>Moves the Stripe test clock 31 days so renewals and failed cards happen now.</small></p>
-  </article>
-</div>
+<details>
+  <summary>Add a service</summary>
+  <form method="post" action="/s/{{ group.id }}/service">
+    <input name="name" required placeholder="Spotify Family">
+    <input name="total" required inputmode="decimal" placeholder="Monthly total, e.g. 17.99">
+    <label>Seats <input type="number" name="seats" min="2" max="20" value="6" required></label>
+    <label>Renews on day of month <input type="number" name="renews_day" min="1" max="28" value="5" required></label>
+    <button type="submit">Create service</button>
+  </form>
+</details>
+
+<details class="demo">
+  <summary>Demo tools</summary>
+  <form method="post" action="/s/{{ group.id }}/advance">
+    <button type="submit" class="secondary outline">Fast-forward 1 month</button>
+  </form>
+  <p><small>Moves the Stripe test clock 31 days so renewals and failed cards happen now.</small></p>
+</details>
 {% endblock %}

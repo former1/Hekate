@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ bill.name }} · {{ member.name }}{% endblock %}
+{% block crumbs %}<li><a href="/t/{{ bill.id }}">{{ bill.name }}</a></li><li>{{ member.name }}</li>{% endblock %}
 {% block content %}
-<hgroup>
-  <h1>{{ bill.name }}</h1>
-  <p>Hi {{ member.name }}, tap what you had.</p>
-</hgroup>
+<h1>{{ bill.name }}</h1>
+<p class="sub">Hi {{ member.name }}. Tap everything you had, then pay your share.</p>
 {% include "partials/guest_items.html" %}
 {% endblock %}

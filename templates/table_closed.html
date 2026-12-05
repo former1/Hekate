@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ bill.name }} · Closed{% endblock %}
+{% block crumbs %}<li><a href="/t/{{ bill.id }}/host">{{ bill.name }}</a></li><li>Closed</li>{% endblock %}
 {% block content %}
 <h1>{{ bill.name }} is closed</h1>
-<p>Captured from {{ host.name }}'s hold: <strong>{{ (captured or 0)|eur }}</strong>. The rest of the hold is released.</p>
+<div class="notice ok">Charged to {{ host.name }}'s card: <strong>{{ (captured or 0)|eur }}</strong>. The rest of the hold is released.</div>
 {% if ious %}
-<h3>IOUs</h3>
-<ul>{% for i in ious %}<li>{{ i.name }} owes {{ host.name }} {{ i.cents|eur }}</li>{% endfor %}</ul>
+<h2>Still owed to {{ host.name }}</h2>
+<ul class="plain">{% for i in ious %}<li>{{ i.name }} owes {{ i.cents|eur }}</li>{% endfor %}</ul>
 {% else %}<p>Everyone paid their share.</p>{% endif %}
-<p><a href="/t/{{ bill.id }}/host">Back to the bill</a></p>
+<p><a href="/t/{{ bill.id }}/host">&larr; Back to the bill</a> · <a href="/ledger">See the ledger</a></p>
 {% endblock %}

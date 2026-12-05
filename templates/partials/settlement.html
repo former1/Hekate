@@ -1,17 +1,15 @@
 {% if settlement %}
-<article>
-  <header><strong>Settlement #{{ settlement.id }}</strong> · {{ settlement.status }}</header>
-  <ul>
-  {% for l in lines %}
-    <li>
-      {% if l.status == 'pending' and l.checkout_url %}
-        <a href="{{ l.checkout_url }}">Pay {{ l.amount_cents|eur }} to {{ l.to_name }}</a> <small>({{ l.from_name }})</small>
-      {% else %}
-        {{ l.from_name }} → {{ l.to_name }} {{ l.amount_cents|eur }}
-      {% endif %}
-      · <mark>{{ l.status }}</mark>
-    </li>
-  {% endfor %}
-  </ul>
-</article>
+<h2>Payments for settlement #{{ settlement.id }} <span class="tag {{ 'ok' if settlement.status == 'done' else '' }}">{{ settlement.status }}</span></h2>
+<ul class="plain">
+{% for l in lines %}
+  <li>
+    {% if l.status == 'pending' and l.checkout_url %}
+      {{ l.from_name }}: <a href="{{ l.checkout_url }}">Pay {{ l.amount_cents|eur }} to {{ l.to_name }}</a>
+    {% else %}
+      {{ l.from_name }} → {{ l.to_name }} {{ l.amount_cents|eur }}
+    {% endif %}
+    <span class="tag {{ 'ok' if l.status in ('paid', 'transferred') else '' }}">{{ l.status }}</span>
+  </li>
+{% endfor %}
+</ul>
 {% endif %}

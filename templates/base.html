@@ -6,20 +6,52 @@
   <title>{% block title %}Shared Costs{% endblock %}</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <script src="https://cdn.jsdelivr.net/npm/htmx.org@2"></script>
+  <style>
+    /* One plain column, small headings, quiet status labels. */
+    .container { max-width: 720px; }
+    h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+    h2 { font-size: 1.2rem; margin-top: 2rem; }
+    h3 { font-size: 1.05rem; }
+    .sub { color: var(--pico-muted-color); margin-top: 0; }
+    header.top nav { border-bottom: 1px solid var(--pico-muted-border-color); }
+    header.top a[aria-current="page"] { font-weight: 700; text-decoration: underline; }
+    nav[aria-label="breadcrumb"] { font-size: .9rem; margin: .5rem 0 1rem; }
+    .tag { display: inline-block; padding: 0 .45em; border: 1px solid var(--pico-muted-border-color);
+           border-radius: 4px; font-size: .8rem; line-height: 1.6; color: var(--pico-muted-color); }
+    .tag.ok { color: #2e7d32; border-color: #2e7d32; }
+    .tag.bad { color: #c62828; border-color: #c62828; }
+    .notice { padding: .75rem 1rem; border-left: 4px solid var(--pico-primary); background: var(--pico-card-background-color); margin-bottom: 1rem; }
+    .notice.bad { border-color: #c62828; }
+    .notice.ok { border-color: #2e7d32; }
+    details.demo { margin-top: 3rem; color: var(--pico-muted-color); }
+    details.demo summary { font-size: .9rem; }
+    form.inline { display: inline; margin: 0; }
+    ul.plain { list-style: none; padding-left: 0; }
+    ul.plain li { list-style: none; padding: .35rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+  </style>
 </head>
 <body>
-  <header class="container">
+  {% set path = request.url.path if request else '' %}
+  <header class="container top">
     <nav>
-      <ul><li><a href="/"><strong>Shared Costs</strong></a></li></ul>
+      <ul><li><a href="/" {% if path == '/' %}aria-current="page"{% endif %}><strong>Shared Costs</strong></a></li></ul>
       <ul>
-        <li><a href="/t/new">Table</a></li>
-        <li><a href="/h/">Home</a></li>
-        <li><a href="/s/">Subscriptions</a></li>
-        <li><a href="/ledger">Ledger</a></li>
+        <li><a href="/t/new" {% if path.startswith('/t') %}aria-current="page"{% endif %}>Table</a></li>
+        <li><a href="/h/" {% if path.startswith('/h') %}aria-current="page"{% endif %}>Home</a></li>
+        <li><a href="/s/" {% if path.startswith('/s') %}aria-current="page"{% endif %}>Subscriptions</a></li>
+        <li><a href="/ledger" {% if path.startswith('/ledger') %}aria-current="page"{% endif %}>Ledger</a></li>
       </ul>
     </nav>
   </header>
   <main class="container">
+    {% block crumbs_wrap %}
+    <nav aria-label="breadcrumb">
+      <ul>
+        <li><a href="/">Start</a></li>
+        {% block crumbs %}{% endblock %}
+      </ul>
+    </nav>
+    {% endblock %}
     {% block content %}{% endblock %}
   </main>
 </body>

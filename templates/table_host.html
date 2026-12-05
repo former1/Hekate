@@ -1,29 +1,40 @@
 {% extends "base.html" %}
 {% block title %}{{ bill.name }} · Host{% endblock %}
+{% block crumbs %}<li><a href="/t/new">Table</a></li><li>{{ bill.name }}</li>{% endblock %}
 {% block content %}
-<hgroup>
-  <h1>{{ bill.name }}</h1>
-  <p>Host view · subtotal {{ subtotal|eur }} · tip {{ bill.tip_pct }} % · status {{ bill.status }}</p>
-</hgroup>
+<h1>{{ bill.name }}</h1>
+<p class="sub">You're the host · subtotal {{ subtotal|eur }} · tip {{ bill.tip_pct }} % · <span class="tag">{{ bill.status }}</span></p>
 
-<div class="grid">
-  <article style="text-align:center">
-    <img src="{{ qr }}" alt="QR code for the guest page" style="max-width: 240px; width: 100%">
-    <p><small><a href="{{ guest_url }}">{{ guest_url }}</a></small></p>
-    <p><a href="/t/{{ bill.id }}?m={{ bill.host_member_id }}">Claim my own items</a></p>
-  </article>
-  <article>
-    <div hx-get="/t/{{ bill.id }}/progress" hx-trigger="every 2s" hx-swap="innerHTML">
-      {% include "partials/progress.html" %}
-    </div>
-    {% if bill.status != 'closed' %}
-    <form method="post" action="/t/{{ bill.id }}/hold"><button type="submit">Hold the bill</button></form>
-    <form method="post" action="/t/{{ bill.id }}/leftovers"><button type="submit" class="secondary">Split leftovers</button></form>
-    <form method="post" action="/t/{{ bill.id }}/close"><button type="submit" class="contrast">Close bill</button></form>
-    {% endif %}
-  </article>
+<h2>Payments</h2>
+<div hx-get="/t/{{ bill.id }}/progress" hx-trigger="every 2s" hx-swap="innerHTML">
+  {% include "partials/progress.html" %}
 </div>
 
+{% if bill.status != 'closed' %}
+<h2>Next step</h2>
+{% if bill.status == 'open' %}
+  <p>Put the full bill on your card first. It's only held, not charged; at the end you pay just what the others didn't.</p>
+  <form method="post" action="/t/{{ bill.id }}/hold"><button type="submit">Hold the bill on my card</button></form>
+{% else %}
+  <p>When everyone who's paying has paid, close the bill. Your card is charged only for what's left.</p>
+  <form method="post" action="/t/{{ bill.id }}/close"><button type="submit">Close the bill</button></form>
+{% endif %}
+{% if unclaimed %}
+  <p><small>{{ unclaimed|length }} item{{ '' if unclaimed|length == 1 else 's' }} nobody claimed.</small>
+    <form method="post" action="/t/{{ bill.id }}/leftovers" class="inline"><button type="submit" class="secondary outline" style="width:auto; padding:.2rem .6rem; font-size:.85rem">Split them between everyone</button></form>
+  </p>
+{% endif %}
+{% else %}
+<p>This bill is closed. Any IOUs are in the <a href="/ledger">ledger</a>.</p>
+{% endif %}
+
+<h2>Invite the table</h2>
+<p>Guests scan this code or open the link, then tap what they had.</p>
+<img src="{{ qr }}" alt="QR code for the guest page" style="max-width: 200px; width: 100%; display:block">
+<p><small><a href="{{ guest_url }}">{{ guest_url }}</a></small><br>
+  <a href="/t/{{ bill.id }}?m={{ bill.host_member_id }}">Claim my own items</a></p>
+
+<h2>Items</h2>
 <div hx-get="/t/{{ bill.id }}/host?partial=items" hx-trigger="every 2s" hx-swap="innerHTML">
   {% include "partials/host_items.html" %}
 </div>

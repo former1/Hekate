@@ -8,13 +8,14 @@
       {% if item.claimers %}<br><small>{{ item.claimers|map(attribute='name')|join(', ') }}</small>{% endif %}
     </button>
   {% endfor %}
-  <article>
-    <h2>Your share: {{ share|eur }}</h2>
-    {% if payment and payment.status in ('paid', 'captured') %}
-      <p><mark>Paid ✓</mark></p>
-    {% elif share > 0 and bill.status != 'closed' %}
-      <form method="post" action="/t/{{ bill.id }}/pay?m={{ member.id }}"><button type="submit">Pay my share</button></form>
-      {% if payment %}<p><small>Last payment: {{ payment.status }}</small></p>{% endif %}
-    {% endif %}
-  </article>
+
+  <h2>Your share: {{ share|eur }}</h2>
+  {% if payment and payment.status in ('paid', 'captured') %}
+    <p><span class="tag ok">paid</span> Thanks!</p>
+  {% elif share > 0 and bill.status != 'closed' %}
+    <form method="post" action="/t/{{ bill.id }}/pay?m={{ member.id }}"><button type="submit">Pay my share</button></form>
+    {% if payment %}<p><small>Last payment: <span class="tag {{ 'bad' if payment.status == 'failed' else '' }}">{{ payment.status }}</span></small></p>{% endif %}
+  {% elif share == 0 and bill.status != 'closed' %}
+    <p><small>Tap an item above to add it to your share.</small></p>
+  {% endif %}
 </div>

@@ -1,12 +1,11 @@
-<h3>Items {% if unclaimed %}<small>· {{ unclaimed|length }} unclaimed</small>{% endif %}</h3>
 <table>
-  <thead><tr><th>Item</th><th>Price</th><th>Claimed by</th></tr></thead>
+  <thead><tr><th>Item</th><th>Price</th><th>Who had it</th></tr></thead>
   <tbody>
   {% for item in items %}
     <tr>
-      <td>{% if not item.claimers %}<mark>{{ item.name }}</mark>{% else %}{{ item.name }}{% endif %}</td>
+      <td>{{ item.name }}</td>
       <td>{{ item.price_cents|eur }}</td>
-      <td>{% if item.claimers %}{{ item.claimers|map(attribute='name')|join(', ') }}{% else %}<mark>unclaimed</mark>{% endif %}</td>
+      <td>{% if item.claimers %}{{ item.claimers|map(attribute='name')|join(', ') }}{% else %}<span class="tag bad">nobody yet</span>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

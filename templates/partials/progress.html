@@ -1,11 +1,11 @@
-<p><strong>{{ progress.paid|eur }}</strong> paid of {{ progress.total|eur }}</p>
+<p><strong>{{ progress.paid|eur }}</strong> paid by guests, of {{ progress.total|eur }}</p>
 <progress value="{{ progress.paid }}" max="{{ progress.total or 1 }}"></progress>
-<p>Hold:
-  {% if progress.hold %}<mark>{{ progress.hold.status }}</mark> ({{ progress.hold.amount_cents|eur }})
-  {% else %}none yet{% endif %}
+<p>Your hold:
+  {% if progress.hold %}<span class="tag {{ 'ok' if progress.hold.status in ('authorized', 'captured') else 'bad' if progress.hold.status == 'failed' else '' }}">{{ progress.hold.status }}</span> {{ progress.hold.amount_cents|eur }}
+  {% else %}<span class="tag">not yet</span>{% endif %}
 </p>
 {% if progress.paid_rows %}
-<ul>
+<ul class="plain">
   {% for p in progress.paid_rows %}<li>{{ p.name or 'Guest' }} paid {{ p.amount_cents|eur }}</li>{% endfor %}
 </ul>
 {% else %}<p><small>Nobody has paid yet.</small></p>{% endif %}

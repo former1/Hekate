@@ -1,8 +1,7 @@
 {% extends "base.html" %}
+{% block crumbs %}<li>Error</li>{% endblock %}
 {% block content %}
-<article>
-  <header><strong>{{ title }}</strong></header>
-  <pre style="white-space: pre-wrap">{{ error }}</pre>
-  <footer><a href="{{ back }}">Go back</a></footer>
-</article>
+<h1>{{ title }}</h1>
+<div class="notice bad"><pre style="white-space: pre-wrap; margin: 0">{{ error }}</pre></div>
+<p><a href="{{ back }}">&larr; Go back</a></p>
 {% endblock %}
