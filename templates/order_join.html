@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ order.title }} · Join{% endblock %}
+{% block crumbs_wrap %}{% endblock %}
+{% block content %}
+<div class="eyebrow" style="margin-top:1rem">Group order · by {{ order.organizer_name }}</div>
+<h1>{{ order.title }}</h1>
+<p class="sub">Pick your food and pay here. You get a pickup number, so you skip the queue at the cashier.</p>
+{% if order.pickup_note %}<div class="notice">📍 {{ order.pickup_note }}</div>{% endif %}
+
+{% if order.status == 'open' %}
+<form method="post" action="/o/{{ order.id }}/join" class="card">
+  <label>Your name <input name="name" required autocomplete="given-name" placeholder="Your name"></label>
+  <button type="submit">See the menu</button>
+</form>
+{% if count %}<p class="muted"><small>{{ count }} {{ 'person has' if count == 1 else 'people have' }} already ordered.</small></p>{% endif %}
+{% else %}
+<div class="empty">Ordering is closed. Ask {{ order.organizer_name }}.</div>
+{% endif %}
+{% endblock %}

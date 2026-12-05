@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Group orders · Hekate{% endblock %}
+{% block crumbs %}<li>Order</li>{% endblock %}
+{% block content %}
+<div class="eyebrow">Group order</div>
+<h1>Lunch for everyone</h1>
+<p class="sub">Post the menu in the group chat. Everyone picks and pays from their phone, gets a pickup number, and nobody queues at the cashier.</p>
+
+{% if orders %}
+<div class="rowlist" style="margin-top:1.25rem">
+  {% for o in orders %}
+  <a class="rowlink card" href="/o/{{ o.id }}/host">
+    <span class="mode-icon" aria-hidden="true">🥡</span>
+    <span class="grow">
+      <strong>{{ o.title }}</strong>
+      <small>{{ o.organizer_name }} organised · {{ o.paid_count }} paid</small>
+    </span>
+    <span class="tag {{ 'info' if o.status == 'open' else 'plain' }}">{{ 'Open' if o.status == 'open' else 'Closed' }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<form method="post" action="/o/" enctype="multipart/form-data" class="card" style="margin-top:1.5rem" id="new">
+  <div class="card-title"><h3>New group order</h3></div>
+  {% if error %}<div class="notice bad">{{ error }}</div>{% endif %}
+  <label>What is it? <input name="title" required placeholder="Hackathon lunch" value="{{ form.title or '' }}"></label>
+  <label>Your name <input name="organizer_name" required placeholder="Luca" value="{{ form.organizer_name or '' }}"></label>
+  <label>Menu, one dish per line: name, price
+    <textarea name="menu_text" rows="6" placeholder="Bun Burger, 9.10&#10;Pizza Margherita, 5.00&#10;Ribollita Toscana, 5.60">{{ form.menu_text or '' }}</textarea>
+  </label>
+  <label>…or a photo of the menu
+    <input type="file" name="menu_photo" accept="image/*" capture="environment">
+  </label>
+  <label>Pickup (optional) <input name="pickup_note" placeholder="Counter at 13:00, show your number" value="{{ form.pickup_note or '' }}"></label>
+  <button type="submit">Create and get the link</button>
+</form>
+{% endblock %}

@@ -1,0 +1,58 @@
+<section class="hero">
+  <div class="stats" style="margin:0">
+    <div class="stat"><span class="label">Paid</span><span class="value">{{ paid_count }} <small style="font-size:.9rem; font-weight:600">people</small></span></div>
+    <div class="stat"><span class="label">To the restaurant</span><span class="value money">{{ paid_cents|eur }}</span></div>
+  </div>
+</section>
+
+<div class="card">
+  <div class="card-title"><h3>What people ordered</h3><span class="muted"><small>{{ dish_count }} dish{{ '' if dish_count == 1 else 'es' }}</small></span></div>
+  <ul class="list poll">
+    {% for m in menu %}
+    <li>
+      <div class="grow">
+        <div class="poll-row"><span class="title">{{ m.name }}</span><span class="count">{{ m.paid_qty }}</span></div>
+        <div class="meta">{{ m.price_cents|eur }}</div>
+        <div class="bar" aria-hidden="true"><span style="width: {{ m.pct }}%"></span></div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if kitchen %}
+  <div class="actions"><button type="button" class="sm outline" data-copy="{{ order.title }}&#10;{{ kitchen }}">Copy list for the kitchen</button></div>
+  {% endif %}
+</div>
+
+<div class="card" id="people">
+  <div class="card-title"><h3>Pickup list</h3>{% if paid_count %}<span class="muted"><small>{{ picked_up }} of {{ paid_count }} picked up</small></span>{% endif %}</div>
+  {% if people %}
+  <ul class="list">
+    {% for x in people %}
+    <li style="align-items:center">
+      <span class="ticket-no {{ 'done' if x.status == 'picked_up' }}">{{ ('#' ~ x.pickup_code) if x.pickup_code else '…' }}</span>
+      <div class="grow">
+        <div class="title">{{ x.name }}</div>
+        <div class="meta">{{ x.dishes or 'Still choosing' }}</div>
+      </div>
+      {% if x.status == 'paid' %}
+        <form method="post" action="/o/{{ order.id }}/pickup/{{ x.id }}" style="margin:0"><button type="submit" class="sm">Picked up</button></form>
+      {% elif x.status == 'picked_up' %}<span class="tag ok">Picked up</span>
+      {% elif x.status == 'paying' %}<span class="tag warn">Paying</span>
+      {% else %}<span class="tag">Choosing</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">Nobody yet. Share the link.</div>
+  {% endif %}
+</div>
+<style>
+  .poll > li { padding: .7rem 0; }
+  .poll-row { display: flex; justify-content: space-between; gap: .75rem; }
+  .poll-row .count { font-family: var(--mono); font-weight: 600; }
+  .bar { height: .5rem; border-radius: 999px; background: var(--surface-2); margin-top: .4rem; overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: 999px; background: var(--ok); min-width: 0; }
+  .ticket-no { flex: none; min-width: 2.6rem; text-align: center; font-family: var(--mono); font-weight: 600; padding: .3rem .4rem;
+               border-radius: var(--r-sm); background: var(--accent-tint); color: var(--accent); }
+  .ticket-no.done { background: var(--ok-tint); color: var(--ok); }
+</style>

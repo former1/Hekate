@@ -1,0 +1,22 @@
+{% if person.status == 'paying' %}
+<div class="card" style="text-align:center" id="ticket" hx-get="/o/{{ order.id }}/me?p={{ person.id }}" hx-trigger="every 2s" hx-swap="outerHTML">
+  <p style="margin:0" aria-busy="true">Confirming your payment…</p>
+</div>
+{% else %}
+<section class="receipt ticket" id="ticket">
+  <div class="label">{{ 'Picked up' if person.status == 'picked_up' else 'Your pickup number' }}</div>
+  <div class="num">#{{ person.pickup_code }}</div>
+  <p>{{ person.name }} · {{ dishes }}</p>
+  <p class="paid">Paid {{ person.amount_cents|eur }} ✓</p>
+  {% if person.status != 'picked_up' %}
+  <p><small>Show this number at the counter{% if order.pickup_note %}: {{ order.pickup_note }}{% endif %}. No need to queue to pay.</small></p>
+  {% endif %}
+</section>
+<style>
+  .ticket { text-align: center; }
+  .ticket .label { font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin-top: .5rem; }
+  .ticket .num { font-family: var(--serif); font-size: 4.5rem; font-weight: 700; line-height: 1.05; margin: .2rem 0 .4rem; }
+  .ticket p { margin: .3rem auto; }
+  .ticket .paid { color: var(--ok); font-weight: 600; }
+</style>
+{% endif %}

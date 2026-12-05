@@ -641,6 +641,197 @@ def subs_advance(request: Request, group_id: int):
     return err or RedirectResponse(subs_url(group_id), status_code=303)
 
 
+# ---------------------------------------------------------------- Group order
+# One person posts the menu (like the lunch poll in the group chat); everyone picks their dishes and
+# pays the restaurant from their phone, gets a pickup number, and nobody queues at the cashier.
+
+def get_order(order_id: int) -> dict:
+    order = db.query_one("SELECT * FROM orders WHERE id = ?", (order_id,))
+    if order is None:
+        raise HTTPException(404, "Order not found")
+    return order
+
+
+def order_tally(order_id: int) -> dict:
+    """Poll-style count per dish (paid people only), the people list and the kitchen summary."""
+    menu = db.query(
+        "SELECT m.id, m.name, m.price_cents, "
+        "COALESCE(SUM(CASE WHEN p.status IN ('paid', 'picked_up') THEN k.qty END), 0) AS paid_qty "
+        "FROM order_menu m LEFT JOIN order_picks k ON k.menu_item_id = m.id "
+        "LEFT JOIN order_people p ON p.id = k.person_id WHERE m.order_id = ? GROUP BY m.id ORDER BY m.id",
+        (order_id,))
+    top = max([m["paid_qty"] for m in menu] or [0])
+    for m in menu:
+        m["pct"] = round(100 * m["paid_qty"] / top) if top else 0
+    people = db.query("SELECT * FROM order_people WHERE order_id = ? "
+                      "ORDER BY pickup_code IS NULL, pickup_code, id", (order_id,))
+    picks = db.query(
+        "SELECT k.person_id, k.qty, m.name FROM order_picks k JOIN order_menu m ON m.id = k.menu_item_id "
+        "JOIN order_people p ON p.id = k.person_id WHERE p.order_id = ? ORDER BY m.id", (order_id,))
+    for person in people:
+        person["dishes"] = ", ".join(f"{k['qty']}× {k['name']}" if k["qty"] > 1 else k["name"]
+                                     for k in picks if k["person_id"] == person["id"])
+    paid = [x for x in people if x["status"] in ("paid", "picked_up")]
+    return {
+        "menu": menu, "people": people,
+        "paid_count": len(paid), "paid_cents": sum(x["amount_cents"] or 0 for x in paid),
+        "picked_up": sum(1 for x in people if x["status"] == "picked_up"),
+        "dish_count": sum(m["paid_qty"] for m in menu),
+        "kitchen": "\n".join(f"{m['paid_qty']}× {m['name']}" for m in menu if m["paid_qty"]),
+    }
+
+
+def person_dishes(person_id: int) -> str:
+    rows = db.query("SELECT k.qty, m.name FROM order_picks k JOIN order_menu m ON m.id = k.menu_item_id "
+                    "WHERE k.person_id = ? ORDER BY m.id", (person_id,))
+    return ", ".join(f"{r['qty']}× {r['name']}" if r["qty"] > 1 else r["name"] for r in rows)
+
+
+@app.get("/o/")
+@app.get("/o")
+def order_index(request: Request):
+    orders = db.query(
+        "SELECT o.*, (SELECT COUNT(*) FROM order_people p WHERE p.order_id = o.id "
+        "AND p.status IN ('paid', 'picked_up')) AS paid_count FROM orders o ORDER BY o.id DESC")
+    return templates.TemplateResponse(request, "order_index.html", {"orders": orders, "form": {}, "error": None})
+
+
+@app.post("/o/")
+async def order_new(
+    request: Request,
+    title: str = Form(...),
+    organizer_name: str = Form(...),
+    menu_text: str = Form(""),
+    pickup_note: str = Form(""),
+    menu_photo: UploadFile | None = File(None),
+):
+    form = {"title": title, "organizer_name": organizer_name, "menu_text": menu_text, "pickup_note": pickup_note}
+    try:
+        image = await menu_photo.read() if menu_photo and menu_photo.filename else b""
+        dishes = (receipts.parse_receipt(image, menu_photo.content_type or "image/jpeg") if image
+                  else parse_items_text(menu_text))
+        if not dishes:
+            raise ValueError("Add at least one dish, or a photo of the menu.")
+    except ValueError as exc:
+        orders = db.query("SELECT o.*, 0 AS paid_count FROM orders o ORDER BY o.id DESC")
+        return templates.TemplateResponse(request, "order_index.html",
+                                          {"orders": orders, "form": form, "error": str(exc)}, status_code=400)
+    order_id = db.execute(
+        "INSERT INTO orders (title, organizer_name, restaurant_account_id, pickup_note) VALUES (?, ?, ?, ?)",
+        (title.strip(), organizer_name.strip(), RESTAURANT_ACCOUNT, pickup_note.strip() or None))
+    for d in dishes:
+        db.execute("INSERT INTO order_menu (order_id, name, price_cents) VALUES (?, ?, ?)",
+                   (order_id, d["name"], d["price_cents"]))
+    ledger_append("order_created", {"order_id": order_id, "organizer": organizer_name.strip(), "dishes": len(dishes)})
+    return RedirectResponse(f"/o/{order_id}/host", status_code=303)
+
+
+@app.get("/o/{order_id}/host")
+def order_host(request: Request, order_id: int):
+    order = get_order(order_id)
+    link = f"{BASE_URL}/o/{order_id}"
+    return templates.TemplateResponse(request, "order_host.html", {
+        "order": order, "link": link, "qr": qr.qr_data_uri(link), **order_tally(order_id)})
+
+
+@app.get("/o/{order_id}/tally", response_class=HTMLResponse)
+def order_tally_partial(request: Request, order_id: int):
+    return templates.TemplateResponse(request, "partials/order_tally.html",
+                                      {"order": get_order(order_id), **order_tally(order_id)})
+
+
+@app.post("/o/{order_id}/close")
+def order_close(order_id: int):
+    order = get_order(order_id)
+    if order["status"] == "open":
+        db.execute("UPDATE orders SET status = 'closed' WHERE id = ?", (order_id,))
+        ledger_append("order_closed", {"order_id": order_id, "people": order_tally(order_id)["paid_count"]})
+    return RedirectResponse(f"/o/{order_id}/host", status_code=303)
+
+
+@app.post("/o/{order_id}/reopen")
+def order_reopen(order_id: int):
+    get_order(order_id)
+    db.execute("UPDATE orders SET status = 'open' WHERE id = ?", (order_id,))
+    return RedirectResponse(f"/o/{order_id}/host", status_code=303)
+
+
+@app.post("/o/{order_id}/pickup/{person_id}")
+def order_pickup(order_id: int, person_id: int):
+    person = db.query_one("SELECT * FROM order_people WHERE id = ? AND order_id = ?", (person_id, order_id))
+    if person and person["status"] == "paid":
+        db.execute("UPDATE order_people SET status = 'picked_up' WHERE id = ?", (person_id,))
+        ledger_append("order_picked_up", {"order_id": order_id, "person_id": person_id,
+                                          "pickup_code": person["pickup_code"]})
+    return RedirectResponse(f"/o/{order_id}/host#people", status_code=303)
+
+
+@app.get("/o/{order_id}")
+def order_guest(request: Request, order_id: int, p: int | None = None, error: str | None = None):
+    order = get_order(order_id)
+    person = db.query_one("SELECT * FROM order_people WHERE id = ? AND order_id = ?", (p, order_id)) if p else None
+    if person is None:
+        return templates.TemplateResponse(request, "order_join.html",
+                                          {"order": order, "count": order_tally(order_id)["paid_count"]})
+    menu = db.query("SELECT * FROM order_menu WHERE order_id = ? ORDER BY id", (order_id,))
+    picked = {r["menu_item_id"]: r["qty"] for r in db.query(
+        "SELECT menu_item_id, qty FROM order_picks WHERE person_id = ?", (person["id"],))}
+    return templates.TemplateResponse(request, "order_guest.html", {
+        "order": order, "person": person, "menu": menu, "picked": picked, "error": error,
+        "dishes": person_dishes(person["id"]),
+        "total": sum(m["price_cents"] * picked.get(m["id"], 0) for m in menu)})
+
+
+@app.post("/o/{order_id}/join")
+def order_join(order_id: int, name: str = Form(...)):
+    order = get_order(order_id)
+    if order["status"] != "open":
+        return RedirectResponse(f"/o/{order_id}", status_code=303)
+    person_id = db.execute("INSERT INTO order_people (order_id, name) VALUES (?, ?)", (order_id, name.strip()))
+    return RedirectResponse(f"/o/{order_id}?p={person_id}", status_code=303)
+
+
+@app.post("/o/{order_id}/pay")
+async def order_pay(request: Request, order_id: int, p: int):
+    order = get_order(order_id)
+    person = db.query_one("SELECT * FROM order_people WHERE id = ? AND order_id = ?", (p, order_id))
+    if person is None:
+        raise HTTPException(404, "Not in this order")
+    if person["status"] in ("paid", "picked_up"):
+        return RedirectResponse(f"/o/{order_id}?p={p}", status_code=303)
+    form = await request.form()
+    menu_ids = {m["id"] for m in db.query("SELECT id FROM order_menu WHERE order_id = ?", (order_id,))}
+    picks = {}
+    for key, value in form.items():
+        if key.startswith("qty_"):
+            try:
+                item_id, qty = int(key[4:]), int(value or 0)
+            except ValueError:
+                continue
+            if item_id in menu_ids and 0 < qty <= 20:
+                picks[item_id] = qty
+    db.execute("DELETE FROM order_picks WHERE person_id = ?", (p,))
+    for item_id, qty in picks.items():
+        db.execute("INSERT INTO order_picks (person_id, menu_item_id, qty) VALUES (?, ?, ?)", (p, item_id, qty))
+    if not picks:
+        return RedirectResponse(f"/o/{order_id}?p={p}&error=pick", status_code=303)
+    if order["status"] != "open":
+        return RedirectResponse(f"/o/{order_id}?p={p}&error=closed", status_code=303)
+    url, err = money_call(request, "create_order_checkout", p)
+    return err or RedirectResponse(url, status_code=303)
+
+
+@app.get("/o/{order_id}/me", response_class=HTMLResponse)
+def order_me_partial(request: Request, order_id: int, p: int):
+    # Polled on the guest page right after Checkout, until the webhook has given a pickup number.
+    person = db.query_one("SELECT * FROM order_people WHERE id = ? AND order_id = ?", (p, order_id))
+    if person is None:
+        raise HTTPException(404)
+    return templates.TemplateResponse(request, "partials/order_ticket.html",
+                                      {"order": get_order(order_id), "person": person,
+                                       "dishes": person_dishes(person["id"])})
+
+
 # ---------------------------------------------------------------- Ledger
 
 STRIPE_SEARCH = "https://dashboard.stripe.com/test/search?query="
@@ -655,7 +846,7 @@ def ledger_module():
 
 
 MONEY_ENTRIES = {"hold_authorized", "share_paid", "bill_closed", "house_purchase", "settlement_paid", "transfer_sent",
-                 "member_subscribed", "invoice_paid"}
+                 "member_subscribed", "invoice_paid", "order_paid"}
 PROBLEM_ENTRIES = {"iou", "invoice_failed", "expense_disputed"}
 
 
@@ -670,6 +861,8 @@ def _ledger_lookups() -> dict:
         "item": names("SELECT id, name FROM items"),
         "expense": names("SELECT id, description AS name FROM expenses"),
         "service": names("SELECT id, name FROM services"),
+        "order": names("SELECT id, title AS name FROM orders"),
+        "person": names("SELECT id, name FROM order_people"),
     }
 
 
@@ -711,6 +904,12 @@ def describe_entry(entry_type: str, p: dict, L: dict) -> dict:
         "clock_advanced": lambda: f"Demo: billing clock moved {p.get('days')} days ahead",
         "payouts_started": lambda: f"{mem()} started payout setup",
         "payouts_ready": lambda: f"{mem()} can now receive money",
+        "order_created": lambda: f"{p.get('organizer') or 'Someone'} started the group order {n('order', 'order_id')}"
+                                 f" · {p.get('dishes')} dishes",
+        "order_paid": lambda: f"{n('person', 'person_id')} paid for their order at {n('order', 'order_id')}"
+                              f" · pickup #{p.get('pickup_code')}",
+        "order_closed": lambda: f"Ordering closed for {n('order', 'order_id')} · {p.get('people')} people paid",
+        "order_picked_up": lambda: f"{n('person', 'person_id')} picked up order #{p.get('pickup_code')}",
     }.get(entry_type)
     if entry_type == "bill_closed":
         cents = p.get("captured_cents")

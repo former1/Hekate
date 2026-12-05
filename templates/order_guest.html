@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ order.title }} · {{ person.name }}{% endblock %}
+{% block crumbs_wrap %}{% endblock %}
+{% block content %}
+<div class="eyebrow" style="margin-top:1rem">Group order · by {{ order.organizer_name }}</div>
+<h1>{{ order.title }}</h1>
+
+{% if person.status in ('paid', 'picked_up') or (person.status == 'paying' and request.query_params.get('paid')) %}
+  {# After Checkout: the ticket. Polls until the webhook has given the pickup number. #}
+  {% include "partials/order_ticket.html" %}
+{% else %}
+  <p class="sub">Hi {{ person.name }}! Pick what you want, then pay. The money goes straight to the restaurant.</p>
+  {% if order.pickup_note %}<div class="notice">📍 {{ order.pickup_note }}</div>{% endif %}
+  {% if error == 'pick' %}<div class="notice bad">Pick at least one dish first.</div>
+  {% elif error == 'closed' or order.status != 'open' %}<div class="notice bad">Ordering is closed. Ask {{ order.organizer_name }}.</div>{% endif %}
+
+  <form method="post" action="/o/{{ order.id }}/pay?p={{ person.id }}" id="pick">
+    <div class="menu">
+      {% for m in menu %}{% set q = picked.get(m.id, 0) %}
+      <div class="dish {{ 'on' if q }}" data-price="{{ m.price_cents }}">
+        <div class="grow">
+          <div class="name">{{ m.name }}</div>
+          <div class="price">{{ m.price_cents|eur }}</div>
+        </div>
+        <div class="stepper">
+          <button type="button" class="step" data-d="-1" aria-label="One less {{ m.name }}">−</button>
+          <input name="qty_{{ m.id }}" type="number" inputmode="numeric" min="0" max="20" value="{{ q }}" aria-label="How many {{ m.name }}">
+          <button type="button" class="step" data-d="1" aria-label="One more {{ m.name }}">+</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="paybar">
+      <div class="stat"><span class="label">Your order</span><span class="value money" id="total">{{ total|eur }}</span></div>
+      <button type="submit" {% if order.status != 'open' %}disabled{% endif %}>Pay</button>
+    </div>
+  </form>
+  <style>
+    .menu { display: grid; gap: .5rem; }
+    .dish { display: flex; align-items: center; gap: .75rem; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: var(--r-md);
+            background: var(--surface); }
+    .dish.on { border-color: var(--accent); background: var(--accent-tint); }
+    .dish .grow { flex: 1; min-width: 0; }
+    .dish .name { font-weight: 600; line-height: 1.3; }
+    .dish .price { font-family: var(--mono); font-size: .85rem; color: var(--ink-2); margin-top: .1rem; }
+    .stepper { flex: none; display: flex; align-items: center; gap: .25rem; }
+    .stepper .step { width: 2.4rem; min-height: 2.4rem; height: 2.4rem; padding: 0; margin: 0; border-radius: 50%; font-size: 1.2rem;
+                     line-height: 1; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); }
+    .stepper input { width: 2.4rem; height: 2.4rem; margin: 0; padding: 0; text-align: center; font-family: var(--mono);
+                     border: 0; background: transparent; -moz-appearance: textfield; }
+    .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  </style>
+  <script>
+    (function () {
+      var form = document.getElementById("pick"), total = document.getElementById("total");
+      function update() {
+        var cents = 0;
+        form.querySelectorAll(".dish").forEach(function (d) {
+          var q = parseInt(d.querySelector("input").value, 10) || 0;
+          cents += q * parseInt(d.dataset.price, 10); d.classList.toggle("on", q > 0);
+        });
+        total.textContent = "EUR " + (cents / 100).toFixed(2);
+      }
+      form.addEventListener("click", function (e) {
+        var b = e.target.closest(".step"); if (!b) return;
+        var input = b.parentNode.querySelector("input");
+        input.value = Math.max(0, Math.min(20, (parseInt(input.value, 10) || 0) + parseInt(b.dataset.d, 10))); update();
+      });
+      form.addEventListener("input", update);
+    })();
+  </script>
+{% endif %}
+{% endblock %}

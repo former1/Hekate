@@ -301,7 +301,7 @@
       body.app main.container { min-height: calc(100dvh - 7rem); }
     }
     .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0 auto; max-width: var(--col);
-              display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 0 env(safe-area-inset-bottom);
+              display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 0 env(safe-area-inset-bottom);
               background: var(--paper); border-top: 1px solid var(--line); }
     @media (min-width: 560px) and (hover: hover) and (pointer: fine) { .tabbar { border-inline: 1px solid var(--line); } }
     .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; height: var(--tabbar-h);
@@ -331,6 +331,7 @@
       {% if not is_app %}
       <ul>
         <li><a href="/t/">Table</a></li>
+        <li><a href="/o/">Order</a></li>
         <li><a href="/h/">Home</a></li>
         <li><a href="/s/">Subscriptions</a></li>
         <li><a href="/ledger">Ledger</a></li>
@@ -357,6 +358,8 @@
   <nav class="tabbar" aria-label="Main">
     <a href="/t/" {% if path.startswith('/t') %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Table</a>
+    <a href="/o/" {% if path.startswith('/o') %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/></svg>Order</a>
     <a href="/h/" {% if path.startswith('/h') %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>Home</a>
     <a href="/s/" {% if path.startswith('/s') %}aria-current="page"{% endif %}>

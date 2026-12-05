@@ -68,6 +68,27 @@ CREATE TABLE IF NOT EXISTS member_subscriptions (
   stripe_subscription_id TEXT, status TEXT DEFAULT 'pending',   -- pending|active|past_due|canceled
   last_paid_at TEXT, UNIQUE(service_id, member_id));
 
+-- GROUP ORDER MODE (one person posts a menu, everyone picks and pays from their phone, nobody queues)
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, organizer_name TEXT NOT NULL,
+  restaurant_account_id TEXT NOT NULL, pickup_note TEXT,
+  status TEXT DEFAULT 'open',               -- open|closed
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS order_menu (
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id),
+  name TEXT NOT NULL, price_cents INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS order_people (
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id),
+  name TEXT NOT NULL, amount_cents INTEGER DEFAULT 0,
+  checkout_session_id TEXT, stripe_payment_intent_id TEXT,
+  status TEXT DEFAULT 'choosing',           -- choosing|paying|paid|picked_up
+  pickup_code INTEGER,                      -- queue number, given when the payment lands
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS order_picks (
+  person_id INTEGER NOT NULL REFERENCES order_people(id),
+  menu_item_id INTEGER NOT NULL REFERENCES order_menu(id),
+  qty INTEGER NOT NULL CHECK (qty > 0), PRIMARY KEY (person_id, menu_item_id));
+
 -- SHARED
 CREATE TABLE IF NOT EXISTS ledger (
   id INTEGER PRIMARY KEY, prev_hash TEXT NOT NULL, entry_type TEXT NOT NULL,

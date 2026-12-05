@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ order.title }} · Organiser{% endblock %}
+{% block crumbs %}<li><a href="/o/">Order</a></li><li>{{ order.title }}</li>{% endblock %}
+{% block content %}
+<div class="eyebrow">Group order · organiser</div>
+<h1>{{ order.title }}</h1>
+{% if order.pickup_note %}<p class="sub">{{ order.pickup_note }}</p>{% endif %}
+
+{% if order.status == 'open' %}
+<section class="card">
+  <div class="card-title"><h3>Share it in the group chat</h3></div>
+  <div class="invite">
+    <img src="{{ qr }}" alt="QR code for the order link">
+    <div>
+      <p style="margin:0 0 .5rem">Everyone opens the link, picks their food and pays. Their money goes straight to the restaurant.</p>
+      <div class="link">{{ link }}</div>
+      <div class="actions">
+        <button type="button" class="sm" data-copy="{{ order.title }}: pick your lunch and pay here, no queue at the cashier 👉 {{ link }}">Copy message</button>
+        <a role="button" class="sm outline" href="/o/{{ order.id }}">Order my own</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% else %}
+<div class="notice">Ordering is closed. New people can't join or pay.</div>
+{% endif %}
+
+<div hx-get="/o/{{ order.id }}/tally" hx-trigger="every 2s" hx-swap="innerHTML">
+  {% include "partials/order_tally.html" %}
+</div>
+
+<div class="actions" style="margin-top:1.5rem">
+  {% if order.status == 'open' %}
+  <form method="post" action="/o/{{ order.id }}/close"><button type="submit" class="outline">Close ordering</button></form>
+  {% else %}
+  <form method="post" action="/o/{{ order.id }}/reopen"><button type="submit" class="outline">Reopen ordering</button></form>
+  {% endif %}
+</div>
+
+<script>
+  // Copy buttons (the share message, the kitchen list). Works on the tunnel's https; falls back to a prompt.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copy]"); if (!b) return;
+    var text = b.dataset.copy, label = b.textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+      b.textContent = "Copied ✓"; setTimeout(function () { b.textContent = label; }, 1500);
+    }, function () { window.prompt("Copy this:", text); });
+  });
+</script>
+{% endblock %}

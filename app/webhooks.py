@@ -151,7 +151,27 @@ def _subscription_completed(session: dict, md: dict) -> None:
                   stripe_id=sub_id)
 
 
+
+def _order_completed(session: dict, md: dict) -> None:
+    if session.get("payment_status") != "paid":
+        return
+    pi, person_id = session.get("payment_intent"), _int(md.get("person_id"))
+    person = db.query_one("SELECT * FROM order_people WHERE id = ?", (person_id,))
+    if person is None or person["status"] in ("paid", "picked_up"):
+        return
+    # Queue number: the next one in this order, like the ticket the cashier would hand you.
+    nxt = db.query_one("SELECT COALESCE(MAX(pickup_code), 0) + 1 AS n FROM order_people WHERE order_id = ?",
+                       (person["order_id"],))["n"]
+    db.execute("UPDATE order_people SET status = 'paid', stripe_payment_intent_id = ?, pickup_code = ?, "
+               "amount_cents = ? WHERE id = ?", (pi, nxt, session.get("amount_total"), person_id))
+    ledger.append("order_paid",
+                  {"order_id": person["order_id"], "person_id": person_id, "pickup_code": nxt,
+                   "amount_cents": session.get("amount_total")},
+                  stripe_id=pi)
+
+
 CHECKOUT_KINDS = {
+    "order": _order_completed,
     "table_hold": _table_hold_completed,
     "table_share": _table_share_completed,
     "house_purchase": _house_purchase_completed,

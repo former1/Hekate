@@ -592,3 +592,50 @@ def payout_return_url(member_id: int) -> str:
     if payout_status(member_id) == "ready":
         ledger.append("payouts_ready", {"member_id": member_id}, stripe_id=member["connect_account_id"])
     return _member_page(member)
+
+
+# --------------------------------------------------------------------------- Group order
+
+
+def create_order_checkout(person_id: int) -> str:
+    """One person pays for their own dishes straight to the restaurant. Returns the Checkout URL.
+
+    The picks are already saved (order_picks); the amount is recomputed here from the menu,
+    never taken from the page.
+    """
+    person = db.query_one(
+        "SELECT p.*, o.status AS order_status, o.restaurant_account_id, o.title, o.created_at AS order_created_at "
+        "FROM order_people p JOIN orders o ON o.id = p.order_id WHERE p.id = ?", (person_id,))
+    if person is None:
+        raise ValueError(f"Person {person_id} not found")
+    if person["order_status"] != "open":
+        raise ValueError("This order is closed: ask the organiser")
+    if person["status"] in ("paid", "picked_up"):
+        raise ValueError("You have already paid")
+    picks = db.query(
+        "SELECT m.id, m.name, m.price_cents, k.qty FROM order_picks k JOIN order_menu m ON m.id = k.menu_item_id "
+        "WHERE k.person_id = ? ORDER BY m.id", (person_id,))
+    amount = sum(p["price_cents"] * p["qty"] for p in picks)
+    if amount <= 0:
+        raise ValueError("Pick at least one dish first")
+
+    order_id = person["order_id"]
+    metadata = _md(kind="order", order_id=order_id, person_id=person_id)
+    line_items = [{**_line_item(p["name"], p["price_cents"]), "quantity": p["qty"]} for p in picks]
+    picks_sig = "_".join(f"{p['id']}x{p['qty']}" for p in picks)
+    session = stripe.checkout.Session.create(
+        mode="payment",
+        line_items=line_items,
+        payment_intent_data={
+            "transfer_data": {"destination": person["restaurant_account_id"]},
+            "metadata": metadata,
+            "description": f"{person['title']}: {person['name']}",
+        },
+        metadata=metadata,
+        success_url=f"{BASE_URL}/o/{order_id}?p={person_id}&paid=1",
+        cancel_url=f"{BASE_URL}/o/{order_id}?p={person_id}",
+        idempotency_key=f"order-{order_id}-{person_id}-{picks_sig}-{_stamp(person['order_created_at'])}",
+    )
+    db.execute("UPDATE order_people SET amount_cents = ?, checkout_session_id = ?, status = 'paying' "
+               "WHERE id = ? AND status IN ('choosing', 'paying')", (amount, session.id, person_id))
+    return session.url
