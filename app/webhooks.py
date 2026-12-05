@@ -10,7 +10,7 @@ import stripe
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from app import db, ledger
+from app import db, ledger, money
 from app.config import STRIPE_WEBHOOK_SECRET
 
 router = APIRouter()
@@ -106,9 +106,42 @@ def _table_share_completed(session: dict, md: dict) -> None:
                   stripe_id=pi)
 
 
+def _house_purchase_completed(session: dict, md: dict) -> None:
+    if session.get("payment_status") != "paid":
+        return
+    pi, expense_id = session.get("payment_intent"), _int(md.get("expense_id"))
+    db.execute("UPDATE expenses SET stripe_payment_intent_id = ?, source = 'verified' WHERE id = ?",
+               (pi, expense_id))
+    ledger.append("house_purchase",
+                  {"expense_id": expense_id, "group_id": _int(md.get("group_id")),
+                   "member_id": _int(md.get("member_id")), "amount_cents": session.get("amount_total")},
+                  stripe_id=pi)
+
+
+def _settlement_completed(session: dict, md: dict) -> None:
+    if session.get("payment_status") != "paid":
+        return
+    pi, line_id = session.get("payment_intent"), _int(md.get("line_id"))
+    line = db.query_one("SELECT * FROM settlement_lines WHERE id = ?", (line_id,))
+    if line is None:
+        return
+    if line["status"] == "pending":
+        db.execute("UPDATE settlement_lines SET status = 'paid', stripe_payment_intent_id = ? "
+                   "WHERE id = ?", (pi, line_id))
+        ledger.append("settlement_paid",
+                      {"settlement_id": line["settlement_id"], "line_id": line_id,
+                       "from_member": line["from_member_id"], "amount_cents": line["amount_cents"]},
+                      stripe_id=pi)
+    # If the Transfer fails, the handler raises, the event is forgotten, and Stripe's retry
+    # lands here again with the line already 'paid'.
+    money.transfer_settlement_line(line_id, pi)
+
+
 CHECKOUT_KINDS = {
     "table_hold": _table_hold_completed,
     "table_share": _table_share_completed,
+    "house_purchase": _house_purchase_completed,
+    "settlement": _settlement_completed,
 }
 
 
