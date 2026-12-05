@@ -37,12 +37,12 @@ Scale ratio is roughly 1.25 (major third) from 16px.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--paper` | `#F5F0E6` | `#14120E` | page canvas |
-| `--surface` | `#FFFCF6` | `#1D1A15` | cards, rows, inputs |
-| `--surface-2` | `#EDE6D8` | `#262219` | wells, segmented control, quiet fills |
-| `--ink` | `#1E1B16` | `#F1EBDD` | primary text, inverse bands |
-| `--ink-2` | `#5C554A` | `#B8AF9F` | secondary text |
-| `--line` | `#E1D8C8` | `#332E25` | borders, dividers |
+| `--paper` | `#F5F0E6` | `#25272C` | page canvas |
+| `--surface` | `#FFFCF6` | `#2E3036` | cards, rows, inputs |
+| `--surface-2` | `#EDE6D8` | `#383B42` | wells, segmented control, quiet fills |
+| `--ink` | `#1E1B16` | `#F2EFE8` | primary text, inverse bands |
+| `--ink-2` | `#5C554A` | `#BAB7B0` | secondary text |
+| `--line` | `#E1D8C8` | `#464950` | borders, dividers |
 | `--accent` | `#C2410C` | `#FB8A5B` | primary action, selection, progress (persimmon) |
 | `--accent-ink` | `#FFFFFF` | `#1E1B16` | text on accent |
 | `--accent-tint` | `#FBE9DF` | `rgba(251,138,91,.14)` | selected rows, info pills |

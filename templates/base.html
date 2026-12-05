@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Shared Costs{% endblock %}</title>
   <meta name="description" content="Split the restaurant bill, the flat's shopping and the family plan. Everyone pays exactly their share.">
-  <meta name="theme-color" content="#14120E">
+  <meta name="theme-color" content="#25272C">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..700,50&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
@@ -25,7 +25,7 @@
     }
     /* Dark is the default (data-theme="dark" on <html>); a page can override the "theme" block with "light" */
     [data-theme=dark] {
-        --paper: #14120E; --surface: #1D1A15; --surface-2: #262219; --ink: #F1EBDD; --ink-2: #B8AF9F; --line: #332E25;
+        --paper: #25272C; --surface: #2E3036; --surface-2: #383B42; --ink: #F2EFE8; --ink-2: #BAB7B0; --line: #464950;
         --accent: #FB8A5B; --accent-hover: #FDA57F; --accent-ink: #1E1B16; --accent-tint: rgba(251, 138, 91, .14);
         --ok: #6BC795; --ok-tint: rgba(107, 199, 149, .14); --warn: #E5B567; --warn-tint: rgba(229, 181, 103, .14);
         --bad: #F4859F; --bad-tint: rgba(244, 133, 159, .14);
@@ -280,7 +280,7 @@
     body.app .paybar { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); margin-inline: calc(-1 * var(--pico-spacing));
                        border-radius: 0; border-inline: 0; }
     @media (min-width: 560px) {
-      body.app { background: #0B0A08; }
+      body.app { background: #1C1E22; }
       body.app header.top, body.app main.container, body.app footer.site { background: var(--paper);
                                                                            border-inline: 1px solid var(--line); }
       body.app main.container { min-height: calc(100dvh - 7rem); }
