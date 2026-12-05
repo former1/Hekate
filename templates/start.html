@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Shared Costs{% endblock %}
+{% block crumbs_wrap %}{% endblock %}
+{% block content %}
+<div class="eyebrow">Shared Costs</div>
+<h1>What are you splitting?</h1>
+<p class="sub">Everyone pays exactly their share.</p>
+
+<div class="modes" style="margin-top:1.25rem">
+  <a class="mode card" href="/t/new">
+    <span class="mode-icon" aria-hidden="true">🍕</span>
+    <span><strong>A restaurant bill</strong><small>Scan, tap what you had, pay your part</small></span>
+    <span class="chev" aria-hidden="true">›</span></a>
+  <a class="mode card" href="/h/">
+    <span class="mode-icon" aria-hidden="true">🏠</span>
+    <span><strong>The flat</strong><small>Shared shopping and bills, settle up</small></span>
+    <span class="chev" aria-hidden="true">›</span></a>
+  <a class="mode card" href="/s/">
+    <span class="mode-icon" aria-hidden="true">📺</span>
+    <span><strong>A family plan</strong><small>Everyone pays their seat, every month</small></span>
+    <span class="chev" aria-hidden="true">›</span></a>
+  <a class="mode card" href="/ledger">
+    <span class="mode-icon" aria-hidden="true">🔗</span>
+    <span><strong>Ledger</strong><small>Every payment, tamper-proof</small></span>
+    <span class="chev" aria-hidden="true">›</span></a>
+</div>
+
+{% if bill or home or subs %}
+<h2>Pick up where you left off</h2>
+<div class="card">
+  <ul class="list">
+    {% if bill %}<li><span class="grow"><a class="title" href="/t/{{ bill.id }}/host">{{ bill.name }}</a><div class="meta">Latest bill</div></span></li>{% endif %}
+    {% if home %}<li><span class="grow"><a class="title" href="/h/{{ home.id }}">{{ home.name }}</a><div class="meta">Flat</div></span></li>{% endif %}
+    {% if subs %}<li><span class="grow"><a class="title" href="/s/{{ subs.id }}">{{ subs.name }}</a><div class="meta">Family plan</div></span></li>{% endif %}
+  </ul>
+</div>
+{% endif %}
+
+<p class="muted" style="margin-top:2rem"><small><a href="/about">How it works</a></small></p>
+{% endblock %}

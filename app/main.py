@@ -162,13 +162,25 @@ def guest_items_context(bill: dict, member: dict) -> dict:
 
 # ---------------------------------------------------------------- dashboard
 
-@app.get("/")
-def dashboard(request: Request):
+def _start_links() -> dict:
+    # Newest bill, so a bill you just made is always one tap away; first home/subs group (the seeded demo ones).
     bill = db.query_one(
-        "SELECT b.id, g.name FROM bills b JOIN groups g ON g.id = b.group_id ORDER BY b.id LIMIT 1")
+        "SELECT b.id, g.name FROM bills b JOIN groups g ON g.id = b.group_id ORDER BY b.id DESC LIMIT 1")
     home = db.query_one("SELECT id, name FROM groups WHERE type = 'home' ORDER BY id LIMIT 1")
     subs = db.query_one("SELECT id, name FROM groups WHERE type = 'subscription' ORDER BY id LIMIT 1")
-    return templates.TemplateResponse(request, "landing.html", {"bill": bill, "home": home, "subs": subs})
+    return {"bill": bill, "home": home, "subs": subs}
+
+
+@app.get("/")
+def dashboard(request: Request):
+    # App-style start screen (same phone shell and tab bar as every other page).
+    return templates.TemplateResponse(request, "start.html", _start_links())
+
+
+@app.get("/about")
+def about(request: Request):
+    # The marketing landing page, kept for the pitch.
+    return templates.TemplateResponse(request, "landing.html", _start_links())
 
 
 # ---------------------------------------------------------------- Table: host
