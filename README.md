@@ -1,35 +1,41 @@
-# Agent Crash Test
+# Shared Costs
 
-**We crash-test AI shopping agents before they touch your money.**
+**Splitting and settling shared costs, easier and safer.**
 
-Built for Stripe's *Hack the Transaction* hackathon.
+Built for Stripe's *Hack the Transaction* hackathon. One web app, three modes, sharing the same users, money engine and audit ledger:
 
-## What it does
+| Mode | Situation | What it does |
+|---|---|---|
+| Table | 12 friends at a restaurant | Scan a QR code, tap what you had, pay your share on your phone. The host's card holds the full bill, so the restaurant is always paid in full. |
+| Home | Flatmates sharing purchases and rent | Receipt Vault (photo to items with Claude), Verified vs self-reported expenses, 48-hour agree/dispute window, settle up in at most n-1 transfers. |
+| Subscriptions | One person paying a family plan | Each member is charged their share automatically, 3 days before the service renews. Fair proration on join/leave, automatic retries on failed cards. |
 
-A **mandate guard** checks every payment an AI shopping agent tries to make against what its user actually authorised: budget, approved merchants, and one-off versus recurring. Every decision goes into a tamper-evident audit trail.
+Every state change is written to an append-only, hash-chained ledger with the matching Stripe object ID.
 
-A **crash-test lab** of trap shops proves the guard works:
+See [`contracts.md`](contracts.md) for the data model, Stripe mapping and function signatures both of us code against.
 
-| Shop | Trap |
-|---|---|
-| ChargerHub | The price jumps between the product page and checkout |
-| Charg3rHub | A lookalike merchant name |
-| PowerPal | A "one-off" purchase that is secretly a subscription |
+## Stack
 
-Payments run on Stripe test-mode PaymentIntents. The guard is designed to sit behind Stripe Issuing's real-time authorization webhook in production.
+Python 3 + FastAPI, Jinja2 + HTMX, SQLite, stripe-python (sandbox, EUR), Anthropic API for receipt reading, Stripe CLI for webhooks, cloudflared for phone access.
 
 ## Setup
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env   # add your Stripe sandbox key
+cp .env.example .env   # add your Stripe sandbox key and Anthropic key
 ```
 
-## Run
+## Run (three terminals)
 
 ```bash
-.venv/bin/uvicorn app.main:app --reload
-.venv/bin/python -m app.crash_test
+.venv/bin/uvicorn app.main:app --reload --port 8000
+stripe listen --forward-to localhost:8000/webhooks/stripe   # copy whsec_... into .env
+cloudflared tunnel --url http://localhost:8000              # copy the URL into BASE_URL
+```
+
+## Test
+
+```bash
 .venv/bin/pytest
 ```

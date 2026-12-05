@@ -3,5 +3,8 @@ uvicorn
 stripe
 jinja2
 python-dotenv
+python-multipart
+anthropic
+qrcode[pil]
 pytest
 httpx
